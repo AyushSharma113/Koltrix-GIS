@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getVersion, setWorkerUrl } from "maplibre-gl";
-import Map, { type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
+import Map, { Popup, type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
 import { bbox } from "@turf/turf";
 import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
 import { WardLayer, wardColors } from "@/components/map/WardLayer";
 import { RoadLayer } from "@/components/map/RoadLayer";
+import { FacilityLayer, facilityDimensionColors } from "@/components/map/FacilityLayer";
 import { RasterOverlay } from "@/components/map/RasterOverlay";
-import { useMapStore } from "@/store/useMapStore";
+import { facilityDimensions, useMapStore } from "@/store/useMapStore";
 import { developmentIndexMetric, formatMetricValue, getMetric, roadDensityMetric } from "@/config/metrics";
 import { metricValues, quantileBreaks } from "@/lib/classification";
 import { addDevelopmentIndex, developmentIndexDescription } from "@/lib/development";
@@ -20,6 +21,8 @@ setWorkerUrl(`/maplibre-gl-worker.mjs?v=${getVersion()}`);
 type WardProperties = { ward_no?: number; ward_name?: string };
 type WardFeature = { type: "Feature"; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon; properties: WardProperties & Record<string, unknown> };
 type WardCollection = { type: "FeatureCollection"; features: WardFeature[] };
+type FacilityProperties = { id?: string | number; name?: string; dimension?: string; sub_type?: string; ward_no?: number; cluster_id?: number; cluster?: boolean };
+type FacilityCollection = GeoJSON.FeatureCollection<GeoJSON.Point, FacilityProperties>;
 
 export function MapCanvas() {
   const mapRef = useRef<MapRef>(null);
@@ -35,7 +38,12 @@ export function MapCanvas() {
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
   const roadLayerVisible = useMapStore((state) => state.roadLayerVisible);
+  const facilitiesVisible = useMapStore((state) => state.facilitiesVisible);
+  const facilityFilters = useMapStore((state) => state.facilityFilters);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
+  const [facilityFeatures, setFacilityFeatures] = useState<FacilityCollection | null>(null);
+  const [facilityStatus, setFacilityStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [selectedFacility, setSelectedFacility] = useState<{ coordinates: [number, number]; properties: FacilityProperties } | null>(null);
   const metric = getMetric(activeMetric);
   const isDevelopment = activeWorkspace === "development";
   const isRoadDensity = isDevelopment && activeDevelopmentMetric === "road_density";
@@ -47,6 +55,7 @@ export function MapCanvas() {
   }), [displayFeatures]);
   const mapMetricKey = isDevelopment ? isRoadDensity ? roadDensityMetric.key : developmentIndexMetric.key : metric.available ? metric.key : null;
   const breaks = mapMetricKey ? quantileBreaks(metricValues(displayFeatures, mapMetricKey)) : [];
+  const visibleDimensions = facilityDimensions.filter((dimension) => facilityFilters[dimension]);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +66,27 @@ export function MapCanvas() {
       })
       .then((collection) => { if (!cancelled) setWardFeatures(collection.features); })
       .catch(() => { if (!cancelled) setWardFeatures([]); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/data/kolkata_facilities.geojson")
+      .then((response) => {
+        if (!response.ok) throw new Error("Facility data is not available yet");
+        return response.json() as Promise<FacilityCollection>;
+      })
+      .then((collection) => {
+        if (cancelled) return;
+        setFacilityFeatures(collection);
+        setFacilityStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFacilityFeatures(null);
+          setFacilityStatus("missing");
+        }
+      });
     return () => { cancelled = true; };
   }, []);
 
@@ -77,7 +107,7 @@ export function MapCanvas() {
 
   const onMove = useCallback((event: MapLayerMouseEvent) => {
     const map = mapRef.current?.getMap();
-    const nextWard = event.features?.[0]?.properties as WardProperties | undefined;
+    const nextWard = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
     const nextId = nextWard?.ward_no ?? null;
     if (map && hoveredWard.current !== null && hoveredWard.current !== nextId) {
       map.setFeatureState({ source: "kolkata-wards", id: hoveredWard.current }, { hover: false });
@@ -99,7 +129,19 @@ export function MapCanvas() {
   }, [setHoveredWard]);
 
   const onClick = useCallback((event: MapLayerMouseEvent) => {
-    const ward = event.features?.[0]?.properties as WardProperties | undefined;
+    const facility = event.features?.find((feature) => feature.layer.id === "facility-points" || feature.layer.id === "facility-clusters");
+    if (facility) {
+      const properties = facility.properties as FacilityProperties;
+      if (facility.layer.id === "facility-clusters") {
+        const map = mapRef.current?.getMap();
+        map?.easeTo({ center: event.lngLat.toArray(), zoom: Math.min(map.getZoom() + 2, 17), duration: 450 });
+      } else {
+        setSelectedFacility({ coordinates: event.lngLat.toArray(), properties });
+      }
+      return;
+    }
+    setSelectedFacility(null);
+    const ward = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
     if (ward?.ward_no) setSelectedWard(ward.ward_no);
   }, [setSelectedWard]);
 
@@ -111,7 +153,10 @@ export function MapCanvas() {
         ref={mapRef}
         initialViewState={{ longitude: 88.3639, latitude: 22.5726, zoom: 10.7, pitch: 0 }}
         mapStyle={mapStyle}
-        interactiveLayerIds={wardLayerVisible ? ["ward-fill"] : []}
+        interactiveLayerIds={[
+          ...(wardLayerVisible ? ["ward-fill"] : []),
+          ...(activeWorkspace === "facilities" && facilitiesVisible && facilityFeatures && visibleDimensions.length ? ["facility-points", "facility-clusters"] : []),
+        ]}
         onMouseMove={onMove}
         onMouseLeave={onLeave}
         onClick={onClick}
@@ -120,7 +165,15 @@ export function MapCanvas() {
         reuseMaps
       >
         <RoadLayer visible={activeWorkspace === "development" && roadLayerVisible} />
+        {activeWorkspace === "facilities" && facilitiesVisible && facilityFeatures && <FacilityLayer data={facilityFeatures} dimensions={visibleDimensions} />}
         <WardLayer visible={wardLayerVisible} metricKey={mapMetricKey} breaks={breaks} data={wardData} />
+        {selectedFacility && <Popup longitude={selectedFacility.coordinates[0]} latitude={selectedFacility.coordinates[1]} closeButton closeOnClick onClose={() => setSelectedFacility(null)} anchor="bottom" className="facility-popup">
+          <div className="facility-popup-content">
+            <span style={{ color: facilityDimensionColors[selectedFacility.properties.dimension as keyof typeof facilityDimensionColors] ?? "#1f2937" }}>{selectedFacility.properties.dimension ?? "Facility"}</span>
+            <strong>{selectedFacility.properties.name?.trim() || selectedFacility.properties.sub_type || "Unnamed facility"}</strong>
+            <small>{selectedFacility.properties.sub_type ?? "Public service"}{selectedFacility.properties.ward_no ? ` · Ward ${selectedFacility.properties.ward_no}` : ""}</small>
+          </div>
+        </Popup>}
         <RasterOverlay />
         <ScaleControl position="bottom-left" />
       </Map>
@@ -139,6 +192,7 @@ export function MapCanvas() {
         <button type="button" aria-label="Toggle full screen" onClick={() => { const element = mapRef.current?.getContainer(); if (element?.requestFullscreen) void element.requestFullscreen(); }}><Maximize2 size={14} /></button>
       </div>
       <div className="map-attribution">© OpenStreetMap contributors · © CARTO</div>
+      {activeWorkspace === "facilities" && facilityStatus === "missing" && <div className="map-data-notice">Facility GeoJSON is not available yet. Add <code>kolkata_facilities.geojson</code> to <code>public/data/</code> to enable the point layer.</div>}
     </section>
   );
 }

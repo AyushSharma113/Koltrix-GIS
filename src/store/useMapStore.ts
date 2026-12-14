@@ -4,6 +4,9 @@ export type WorkspaceId = "demographics" | "development" | "facilities" | "routi
 export type DevelopmentWeightKey = "education" | "employment" | "connectivity";
 export type DevelopmentWeights = Record<DevelopmentWeightKey, number>;
 export type DevelopmentMetricId = "development_index" | "road_density";
+export const facilityDimensions = ["education", "health", "economic", "security", "religious", "leisure", "social"] as const;
+export type FacilityDimension = typeof facilityDimensions[number];
+export type FacilityFilters = Record<FacilityDimension, boolean>;
 
 type MapState = {
   activeWorkspace: WorkspaceId;
@@ -11,6 +14,8 @@ type MapState = {
   hoveredWard: number | null;
   wardLayerVisible: boolean;
   roadLayerVisible: boolean;
+  facilitiesVisible: boolean;
+  facilityFilters: FacilityFilters;
   rasterAvailable: boolean;
   rasterVisible: boolean;
   rasterOpacity: number;
@@ -23,6 +28,8 @@ type MapState = {
   setHoveredWard: (ward: number | null) => void;
   setWardLayerVisible: (visible: boolean) => void;
   setRoadLayerVisible: (visible: boolean) => void;
+  setFacilitiesVisible: (visible: boolean) => void;
+  setFacilityFilter: (dimension: FacilityDimension, visible: boolean) => void;
   setRasterAvailable: (available: boolean) => void;
   setRasterVisible: (visible: boolean) => void;
   setRasterOpacity: (opacity: number) => void;
@@ -38,6 +45,8 @@ export const useMapStore = create<MapState>((set) => ({
   hoveredWard: null,
   wardLayerVisible: true,
   roadLayerVisible: true,
+  facilitiesVisible: true,
+  facilityFilters: { education: true, health: true, economic: true, security: true, religious: true, leisure: true, social: true },
   rasterAvailable: false,
   rasterVisible: false,
   rasterOpacity: 0.55,
@@ -50,6 +59,10 @@ export const useMapStore = create<MapState>((set) => ({
   setHoveredWard: (hoveredWard) => set({ hoveredWard }),
   setWardLayerVisible: (wardLayerVisible) => set({ wardLayerVisible }),
   setRoadLayerVisible: (roadLayerVisible) => set({ roadLayerVisible }),
+  setFacilitiesVisible: (facilitiesVisible) => set({ facilitiesVisible }),
+  setFacilityFilter: (dimension, visible) => set((state) => ({
+    facilityFilters: { ...state.facilityFilters, [dimension]: visible },
+  })),
   setRasterAvailable: (rasterAvailable) => set({ rasterAvailable }),
   setRasterVisible: (rasterVisible) => set({ rasterVisible }),
   setRasterOpacity: (rasterOpacity) => set({ rasterOpacity }),
