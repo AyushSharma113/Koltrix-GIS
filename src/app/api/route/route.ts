@@ -1,4 +1,4 @@
-const orsBaseUrl = "https://api.openrouteservice.org/v2/directions";
+const orsBaseUrl = "https://api.heigit.org/openrouteservice/v2/directions";
 const supportedProfiles = ["driving-car", "foot-walking"] as const;
 type TravelProfile = typeof supportedProfiles[number];
 type Coordinate = [longitude: number, latitude: number];
@@ -87,7 +87,19 @@ export async function POST(request: Request) {
   }
 
   if (!upstream.ok) {
-    return errorResponse(502, "routing_provider_error", "The routing service could not find a route for those points.");
+    if (upstream.status === 401 || upstream.status === 403) {
+      return errorResponse(502, "routing_provider_auth_error", "The routing service rejected its server API key. Check ORS_API_KEY and confirm the key has Directions API access.");
+    }
+    if (upstream.status === 404) {
+      return errorResponse(502, "route_not_found", "The routing service could not find a route for those points.");
+    }
+    if (upstream.status === 429) {
+      return errorResponse(503, "routing_quota_exceeded", "The routing service rate limit or daily quota has been reached. Try again later.");
+    }
+    if (upstream.status >= 500) {
+      return errorResponse(503, "routing_provider_unavailable", "The routing service is temporarily unavailable. Try again shortly.");
+    }
+    return errorResponse(502, "routing_provider_error", "The routing service rejected the request. Check the selected travel mode and points.");
   }
 
   let result: OrsGeoJsonResponse;
