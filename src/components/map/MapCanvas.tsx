@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getVersion, setWorkerUrl } from "maplibre-gl";
 import Map, { type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
-import { centroid } from "@turf/turf";
+import { bbox } from "@turf/turf";
 import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
 import { WardLayer, wardColors } from "@/components/map/WardLayer";
 import { RasterOverlay } from "@/components/map/RasterOverlay";
@@ -49,8 +49,12 @@ export function MapCanvas() {
     if (!flyToWard || wardFeatures.length === 0) return;
     const feature = wardFeatures.find((item) => Number(item.properties.ward_no) === flyToWard);
     if (feature) {
-      const [longitude, latitude] = centroid(feature as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>).geometry.coordinates;
-      mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 13.2, duration: 700 });
+      const [west, south, east, north] = bbox(feature as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>);
+      mapRef.current?.fitBounds([[west, south], [east, north]], {
+        padding: 72,
+        maxZoom: 13.2,
+        duration: 700,
+      });
       setSelectedWard(flyToWard);
     }
     setFlyToWard(null);
