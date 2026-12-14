@@ -6,6 +6,7 @@ import Map, { type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-m
 import { bbox } from "@turf/turf";
 import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
 import { WardLayer, wardColors } from "@/components/map/WardLayer";
+import { RoadLayer } from "@/components/map/RoadLayer";
 import { RasterOverlay } from "@/components/map/RasterOverlay";
 import { useMapStore } from "@/store/useMapStore";
 import { formatMetricValue, getMetric } from "@/config/metrics";
@@ -32,6 +33,7 @@ export function MapCanvas() {
   const flyToWard = useMapStore((state) => state.flyToWard);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
+  const roadLayerVisible = useMapStore((state) => state.roadLayerVisible);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
   const metric = getMetric(activeMetric);
   const isDevelopment = activeWorkspace === "development";
@@ -115,6 +117,7 @@ export function MapCanvas() {
         attributionControl={false}
         reuseMaps
       >
+        <RoadLayer visible={activeWorkspace === "development" && roadLayerVisible} />
         <WardLayer visible={wardLayerVisible} metricKey={mapMetricKey} breaks={breaks} data={wardData} />
         <RasterOverlay />
         <ScaleControl position="bottom-left" />

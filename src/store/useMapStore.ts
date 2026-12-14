@@ -9,6 +9,7 @@ type MapState = {
   selectedWard: number | null;
   hoveredWard: number | null;
   wardLayerVisible: boolean;
+  roadLayerVisible: boolean;
   rasterAvailable: boolean;
   rasterVisible: boolean;
   rasterOpacity: number;
@@ -19,6 +20,7 @@ type MapState = {
   setSelectedWard: (ward: number | null) => void;
   setHoveredWard: (ward: number | null) => void;
   setWardLayerVisible: (visible: boolean) => void;
+  setRoadLayerVisible: (visible: boolean) => void;
   setRasterAvailable: (available: boolean) => void;
   setRasterVisible: (visible: boolean) => void;
   setRasterOpacity: (opacity: number) => void;
@@ -32,6 +34,7 @@ export const useMapStore = create<MapState>((set) => ({
   selectedWard: null,
   hoveredWard: null,
   wardLayerVisible: true,
+  roadLayerVisible: true,
   rasterAvailable: false,
   rasterVisible: false,
   rasterOpacity: 0.55,
@@ -42,6 +45,7 @@ export const useMapStore = create<MapState>((set) => ({
   setSelectedWard: (selectedWard) => set({ selectedWard }),
   setHoveredWard: (hoveredWard) => set({ hoveredWard }),
   setWardLayerVisible: (wardLayerVisible) => set({ wardLayerVisible }),
+  setRoadLayerVisible: (roadLayerVisible) => set({ roadLayerVisible }),
   setRasterAvailable: (rasterAvailable) => set({ rasterAvailable }),
   setRasterVisible: (rasterVisible) => set({ rasterVisible }),
   setRasterOpacity: (rasterOpacity) => set({ rasterOpacity }),

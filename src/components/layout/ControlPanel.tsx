@@ -16,6 +16,8 @@ export function ControlPanel() {
   const activeWorkspace = useMapStore((state) => state.activeWorkspace);
   const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
   const setWardLayerVisible = useMapStore((state) => state.setWardLayerVisible);
+  const roadLayerVisible = useMapStore((state) => state.roadLayerVisible);
+  const setRoadLayerVisible = useMapStore((state) => state.setRoadLayerVisible);
   const rasterAvailable = useMapStore((state) => state.rasterAvailable);
   const rasterVisible = useMapStore((state) => state.rasterVisible);
   const rasterOpacity = useMapStore((state) => state.rasterOpacity);
@@ -56,7 +58,10 @@ export function ControlPanel() {
           <div><span>IMAGE OPACITY</span><strong>{Math.round(rasterOpacity * 100)}%</strong></div>
           <input type="range" min="0" max="100" value={Math.round(rasterOpacity * 100)} disabled={!rasterAvailable} onChange={(event) => setRasterOpacity(Number(event.target.value) / 100)} aria-label="Georeferenced image opacity" />
         </div>
-        <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>
+        {activeWorkspace === "development" ? <label className="layer-row">
+          <span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>34,625 classified road lines</small></span></span>
+          <input checked={roadLayerVisible} onChange={(event) => setRoadLayerVisible(event.target.checked)} type="checkbox" aria-label="Show road network" />
+        </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>}
         <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>Available in Phase 4</small></span></span><span className="coming-pill">SOON</span></div>
       </div>
 
