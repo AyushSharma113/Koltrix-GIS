@@ -16,6 +16,7 @@ type MapState = {
   wardLayerVisible: boolean;
   roadLayerVisible: boolean;
   facilitiesVisible: boolean;
+  centralityVisible: boolean;
   facilityFilters: FacilityFilters;
   activeFacilityDimension: FacilityDimension;
   facilityMetricMode: FacilityMetricMode;
@@ -32,6 +33,7 @@ type MapState = {
   setWardLayerVisible: (visible: boolean) => void;
   setRoadLayerVisible: (visible: boolean) => void;
   setFacilitiesVisible: (visible: boolean) => void;
+  setCentralityVisible: (visible: boolean) => void;
   setFacilityFilter: (dimension: FacilityDimension, visible: boolean) => void;
   setActiveFacilityDimension: (dimension: FacilityDimension) => void;
   setFacilityMetricMode: (mode: FacilityMetricMode) => void;
@@ -51,6 +53,7 @@ export const useMapStore = create<MapState>((set) => ({
   wardLayerVisible: true,
   roadLayerVisible: true,
   facilitiesVisible: true,
+  centralityVisible: false,
   facilityFilters: { education: true, health: true, economic: true, security: true, religious: true, leisure: true, social: true },
   activeFacilityDimension: "education",
   facilityMetricMode: "per_1k",
@@ -67,6 +70,7 @@ export const useMapStore = create<MapState>((set) => ({
   setWardLayerVisible: (wardLayerVisible) => set({ wardLayerVisible }),
   setRoadLayerVisible: (roadLayerVisible) => set({ roadLayerVisible }),
   setFacilitiesVisible: (facilitiesVisible) => set({ facilitiesVisible }),
+  setCentralityVisible: (centralityVisible) => set({ centralityVisible }),
   setFacilityFilter: (dimension, visible) => set((state) => ({
     facilityFilters: { ...state.facilityFilters, [dimension]: visible },
   })),

@@ -34,6 +34,8 @@ export function ControlPanel() {
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const facilitiesVisible = useMapStore((state) => state.facilitiesVisible);
   const setFacilitiesVisible = useMapStore((state) => state.setFacilitiesVisible);
+  const centralityVisible = useMapStore((state) => state.centralityVisible);
+  const setCentralityVisible = useMapStore((state) => state.setCentralityVisible);
   const facilityFilters = useMapStore((state) => state.facilityFilters);
   const setFacilityFilter = useMapStore((state) => state.setFacilityFilter);
   const activeFacilityDimension = useMapStore((state) => state.activeFacilityDimension);
@@ -104,7 +106,11 @@ export function ControlPanel() {
               <input checked={facilityFilters[dimension]} onChange={(event) => setFacilityFilter(dimension, event.target.checked)} type="checkbox" aria-label={`Show ${dimension} facilities`} />
             </label>)}
           </div>
-          <p className="control-hint">Point markers cluster at smaller scales. Facility data and OSM attribution are required before analysis is available.</p>
+          <label className="layer-row centrality-toggle">
+            <span className="layer-label"><span className="layer-symbol facility-symbol"><Activity size={15} /></span><span><strong>Service centrality</strong><small>Density-weighted heatmap</small></span></span>
+            <input checked={centralityVisible} onChange={(event) => setCentralityVisible(event.target.checked)} type="checkbox" aria-label="Show service centrality heatmap" />
+          </label>
+          <p className="control-hint">Point markers cluster at smaller scales. Heatmap weights reflect the selected dimension’s facility density by ward.</p>
         </> : activeWorkspace === "development" ? <>
           <div className="select-label">DEVELOPMENT MAP</div>
           <select className="select-control metric-select" aria-label="Select development map metric" value={activeDevelopmentMetric} onChange={(event) => setActiveDevelopmentMetric(event.target.value as "development_index" | "road_density")}>

@@ -53,6 +53,7 @@ export function MapCanvas() {
   const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
   const roadLayerVisible = useMapStore((state) => state.roadLayerVisible);
   const facilitiesVisible = useMapStore((state) => state.facilitiesVisible);
+  const centralityVisible = useMapStore((state) => state.centralityVisible);
   const facilityFilters = useMapStore((state) => state.facilityFilters);
   const activeFacilityDimension = useMapStore((state) => state.activeFacilityDimension);
   const facilityMetricMode = useMapStore((state) => state.facilityMetricMode);
@@ -96,6 +97,33 @@ export function MapCanvas() {
       return { ...ward, properties };
     });
   }, [facilityFeatures, wardFeatures]);
+  const weightedFacilityData = useMemo(() => {
+    if (!facilityFeatures || wardFeatures.length === 0) return facilityFeatures;
+    const densityMax = Object.fromEntries(facilityDimensions.map((dimension) => {
+      const key = facilityMetricKeys[dimension].density;
+      return [dimension, Math.max(0, ...facilityWardFeatures.map((ward) => Number(ward.properties[key]) || 0))];
+    })) as Record<(typeof facilityDimensions)[number], number>;
+    const wardBounds = wardFeatures.map((ward) => bbox(ward as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>));
+    return {
+      ...facilityFeatures,
+      features: facilityFeatures.features.map((facility) => {
+        const dimension = facility.properties.dimension as (typeof facilityDimensions)[number];
+        if (!facilityDimensions.includes(dimension) || facility.geometry.type !== "Point") return facility;
+        const [longitude, latitude] = facility.geometry.coordinates;
+        let centralityWeight = 0;
+        for (let index = 0; index < wardFeatures.length; index += 1) {
+          const [west, south, east, north] = wardBounds[index];
+          if (longitude < west || longitude > east || latitude < south || latitude > north) continue;
+          if (booleanPointInPolygon(facility as GeoJSON.Feature<GeoJSON.Point>, wardFeatures[index] as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>)) {
+            const density = Number(facilityWardFeatures[index].properties[facilityMetricKeys[dimension].density]) || 0;
+            centralityWeight = densityMax[dimension] > 0 ? density / densityMax[dimension] : 0;
+            break;
+          }
+        }
+        return { ...facility, properties: { ...facility.properties, centrality_weight: centralityWeight } };
+      }),
+    };
+  }, [facilityFeatures, facilityWardFeatures, wardFeatures]);
   const displayFeatures = activeWorkspace === "facilities"
     ? facilityWardFeatures
     : isDevelopment && !isRoadDensity ? developmentFeatures : wardFeatures;
@@ -222,7 +250,7 @@ export function MapCanvas() {
         reuseMaps
       >
         <RoadLayer visible={activeWorkspace === "development" && roadLayerVisible} />
-        {activeWorkspace === "facilities" && facilitiesVisible && facilityFeatures && <FacilityLayer data={facilityFeatures} dimensions={visibleDimensions} />}
+        {activeWorkspace === "facilities" && weightedFacilityData && <FacilityLayer data={weightedFacilityData} dimensions={visibleDimensions} visible={facilitiesVisible} heatmapVisible={centralityVisible} />}
         <WardLayer visible={wardLayerVisible} metricKey={mapMetricKey} breaks={breaks} data={wardData} />
         {selectedFacility && <Popup longitude={selectedFacility.coordinates[0]} latitude={selectedFacility.coordinates[1]} closeButton closeOnClick onClose={() => setSelectedFacility(null)} anchor="bottom" className="facility-popup">
           <div className="facility-popup-content">
