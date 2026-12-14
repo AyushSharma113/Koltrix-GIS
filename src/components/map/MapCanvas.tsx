@@ -8,11 +8,13 @@ import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
 import { WardLayer, wardColors } from "@/components/map/WardLayer";
 import { RoadLayer } from "@/components/map/RoadLayer";
 import { FacilityLayer, facilityDimensionColors } from "@/components/map/FacilityLayer";
+import { ServiceOverlapLayer } from "@/components/map/ServiceOverlapLayer";
 import { RasterOverlay } from "@/components/map/RasterOverlay";
 import { facilityDimensions, useMapStore } from "@/store/useMapStore";
 import { developmentIndexMetric, formatMetricValue, getMetric, roadDensityMetric } from "@/config/metrics";
 import { metricValues, quantileBreaks } from "@/lib/classification";
 import { addDevelopmentIndex, developmentIndexDescription } from "@/lib/development";
+import { buildFacilityOverlap, type OverlapZones } from "@/lib/facility-overlap";
 
 const mapStyle = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 
@@ -44,6 +46,7 @@ export function MapCanvas() {
   const hoveredWard = useRef<number | null>(null);
   const setHoveredWard = useMapStore((state) => state.setHoveredWard);
   const setSelectedWard = useMapStore((state) => state.setSelectedWard);
+  const setFacilityDataAvailable = useMapStore((state) => state.setFacilityDataAvailable);
   const activeWorkspace = useMapStore((state) => state.activeWorkspace);
   const activeDevelopmentMetric = useMapStore((state) => state.activeDevelopmentMetric);
   const developmentWeights = useMapStore((state) => state.developmentWeights);
@@ -57,6 +60,8 @@ export function MapCanvas() {
   const facilityFilters = useMapStore((state) => state.facilityFilters);
   const activeFacilityDimension = useMapStore((state) => state.activeFacilityDimension);
   const facilityMetricMode = useMapStore((state) => state.facilityMetricMode);
+  const overlapVisible = useMapStore((state) => state.overlapVisible);
+  const facilityBufferRadius = useMapStore((state) => state.facilityBufferRadius);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
   const [facilityFeatures, setFacilityFeatures] = useState<FacilityCollection | null>(null);
   const [facilityStatus, setFacilityStatus] = useState<"loading" | "ready" | "missing">("loading");
@@ -140,7 +145,15 @@ export function MapCanvas() {
     unit: facilityMetricMode === "per_1k" ? "facilities / 1,000 people" : "facilities / km²",
   };
   const breaks = mapMetricKey ? quantileBreaks(metricValues(displayFeatures, mapMetricKey)) : [];
-  const visibleDimensions = facilityDimensions.filter((dimension) => facilityFilters[dimension]);
+  const visibleDimensions = useMemo(() => facilityDimensions.filter((dimension) => facilityFilters[dimension]), [facilityFilters]);
+  const overlapZones = useMemo<OverlapZones | null>(() => {
+    if (!overlapVisible || !facilityFeatures || visibleDimensions.length < 2) return null;
+    try {
+      return buildFacilityOverlap(facilityFeatures, visibleDimensions, facilityBufferRadius);
+    } catch {
+      return null;
+    }
+  }, [facilityBufferRadius, facilityFeatures, overlapVisible, visibleDimensions]);
 
   useEffect(() => {
     let cancelled = false;
@@ -164,16 +177,18 @@ export function MapCanvas() {
       .then((collection) => {
         if (cancelled) return;
         setFacilityFeatures(collection);
+        setFacilityDataAvailable(true);
         setFacilityStatus("ready");
       })
       .catch(() => {
         if (!cancelled) {
           setFacilityFeatures(null);
+          setFacilityDataAvailable(false);
           setFacilityStatus("missing");
         }
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [setFacilityDataAvailable]);
 
   useEffect(() => {
     if (!flyToWard || wardFeatures.length === 0) return;
@@ -250,8 +265,9 @@ export function MapCanvas() {
         reuseMaps
       >
         <RoadLayer visible={activeWorkspace === "development" && roadLayerVisible} />
-        {activeWorkspace === "facilities" && weightedFacilityData && <FacilityLayer data={weightedFacilityData} dimensions={visibleDimensions} visible={facilitiesVisible} heatmapVisible={centralityVisible} />}
         <WardLayer visible={wardLayerVisible} metricKey={mapMetricKey} breaks={breaks} data={wardData} />
+        {activeWorkspace === "facilities" && overlapVisible && overlapZones && <ServiceOverlapLayer data={overlapZones} />}
+        {activeWorkspace === "facilities" && weightedFacilityData && <FacilityLayer data={weightedFacilityData} dimensions={visibleDimensions} visible={facilitiesVisible} heatmapVisible={centralityVisible} />}
         {selectedFacility && <Popup longitude={selectedFacility.coordinates[0]} latitude={selectedFacility.coordinates[1]} closeButton closeOnClick onClose={() => setSelectedFacility(null)} anchor="bottom" className="facility-popup">
           <div className="facility-popup-content">
             <span style={{ color: facilityDimensionColors[selectedFacility.properties.dimension as keyof typeof facilityDimensionColors] ?? "#1f2937" }}>{selectedFacility.properties.dimension ?? "Facility"}</span>
@@ -278,6 +294,7 @@ export function MapCanvas() {
       </div>
       <div className="map-attribution">© OpenStreetMap contributors · © CARTO</div>
       {activeWorkspace === "facilities" && facilityStatus === "missing" && <div className="map-data-notice">Facility GeoJSON is not available yet. Add <code>kolkata_facilities.geojson</code> to <code>public/data/</code> to enable the point layer.</div>}
+      {activeWorkspace === "facilities" && overlapVisible && facilityFeatures && overlapZones?.features.length === 0 && <div className="map-overlap-empty">No overlap zones found for the selected dimensions at {facilityBufferRadius === 500 ? "500 m" : "1 km"}.</div>}
     </section>
   );
 }

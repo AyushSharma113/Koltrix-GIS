@@ -8,6 +8,7 @@ export const facilityDimensions = ["education", "health", "economic", "security"
 export type FacilityDimension = typeof facilityDimensions[number];
 export type FacilityFilters = Record<FacilityDimension, boolean>;
 export type FacilityMetricMode = "per_1k" | "density";
+export type FacilityBufferRadius = 500 | 1000;
 
 type MapState = {
   activeWorkspace: WorkspaceId;
@@ -16,7 +17,10 @@ type MapState = {
   wardLayerVisible: boolean;
   roadLayerVisible: boolean;
   facilitiesVisible: boolean;
+  facilityDataAvailable: boolean;
   centralityVisible: boolean;
+  overlapVisible: boolean;
+  facilityBufferRadius: FacilityBufferRadius;
   facilityFilters: FacilityFilters;
   activeFacilityDimension: FacilityDimension;
   facilityMetricMode: FacilityMetricMode;
@@ -33,7 +37,10 @@ type MapState = {
   setWardLayerVisible: (visible: boolean) => void;
   setRoadLayerVisible: (visible: boolean) => void;
   setFacilitiesVisible: (visible: boolean) => void;
+  setFacilityDataAvailable: (available: boolean) => void;
   setCentralityVisible: (visible: boolean) => void;
+  setOverlapVisible: (visible: boolean) => void;
+  setFacilityBufferRadius: (radius: FacilityBufferRadius) => void;
   setFacilityFilter: (dimension: FacilityDimension, visible: boolean) => void;
   setActiveFacilityDimension: (dimension: FacilityDimension) => void;
   setFacilityMetricMode: (mode: FacilityMetricMode) => void;
@@ -53,7 +60,10 @@ export const useMapStore = create<MapState>((set) => ({
   wardLayerVisible: true,
   roadLayerVisible: true,
   facilitiesVisible: true,
+  facilityDataAvailable: false,
   centralityVisible: false,
+  overlapVisible: false,
+  facilityBufferRadius: 500,
   facilityFilters: { education: true, health: true, economic: true, security: true, religious: true, leisure: true, social: true },
   activeFacilityDimension: "education",
   facilityMetricMode: "per_1k",
@@ -70,7 +80,10 @@ export const useMapStore = create<MapState>((set) => ({
   setWardLayerVisible: (wardLayerVisible) => set({ wardLayerVisible }),
   setRoadLayerVisible: (roadLayerVisible) => set({ roadLayerVisible }),
   setFacilitiesVisible: (facilitiesVisible) => set({ facilitiesVisible }),
+  setFacilityDataAvailable: (facilityDataAvailable) => set({ facilityDataAvailable }),
   setCentralityVisible: (centralityVisible) => set({ centralityVisible }),
+  setOverlapVisible: (overlapVisible) => set({ overlapVisible }),
+  setFacilityBufferRadius: (facilityBufferRadius) => set({ facilityBufferRadius }),
   setFacilityFilter: (dimension, visible) => set((state) => ({
     facilityFilters: { ...state.facilityFilters, [dimension]: visible },
   })),

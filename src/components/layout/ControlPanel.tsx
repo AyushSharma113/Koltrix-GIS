@@ -33,9 +33,14 @@ export function ControlPanel() {
   const setActiveDevelopmentMetric = useMapStore((state) => state.setActiveDevelopmentMetric);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const facilitiesVisible = useMapStore((state) => state.facilitiesVisible);
+  const facilityDataAvailable = useMapStore((state) => state.facilityDataAvailable);
   const setFacilitiesVisible = useMapStore((state) => state.setFacilitiesVisible);
   const centralityVisible = useMapStore((state) => state.centralityVisible);
   const setCentralityVisible = useMapStore((state) => state.setCentralityVisible);
+  const overlapVisible = useMapStore((state) => state.overlapVisible);
+  const setOverlapVisible = useMapStore((state) => state.setOverlapVisible);
+  const facilityBufferRadius = useMapStore((state) => state.facilityBufferRadius);
+  const setFacilityBufferRadius = useMapStore((state) => state.setFacilityBufferRadius);
   const facilityFilters = useMapStore((state) => state.facilityFilters);
   const setFacilityFilter = useMapStore((state) => state.setFacilityFilter);
   const activeFacilityDimension = useMapStore((state) => state.activeFacilityDimension);
@@ -110,6 +115,14 @@ export function ControlPanel() {
             <span className="layer-label"><span className="layer-symbol facility-symbol"><Activity size={15} /></span><span><strong>Service centrality</strong><small>Density-weighted heatmap</small></span></span>
             <input checked={centralityVisible} onChange={(event) => setCentralityVisible(event.target.checked)} type="checkbox" aria-label="Show service centrality heatmap" />
           </label>
+          <div className="select-label label-spaced">SERVICE OVERLAP</div>
+          <select className="select-control metric-select" aria-label="Service buffer radius" value={facilityBufferRadius} onChange={(event) => setFacilityBufferRadius(Number(event.target.value) as 500 | 1000)}>
+            <option value={500}>500 m service buffers</option>
+            <option value={1000}>1 km service buffers</option>
+          </select>
+          <button className={`overlap-button ${overlapVisible ? "is-active" : ""}`} type="button" disabled={!facilityDataAvailable || facilityDimensions.filter((dimension) => facilityFilters[dimension]).length < 2} onClick={() => setOverlapVisible(!overlapVisible)}>
+            {overlapVisible ? "Hide overlap zones" : "Generate overlap zones"}
+          </button>
           <p className="control-hint">Point markers cluster at smaller scales. Heatmap weights reflect the selected dimension’s facility density by ward.</p>
         </> : activeWorkspace === "development" ? <>
           <div className="select-label">DEVELOPMENT MAP</div>
