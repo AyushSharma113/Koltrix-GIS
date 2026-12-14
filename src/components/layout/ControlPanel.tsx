@@ -1,0 +1,84 @@
+"use client";
+
+import { useMapStore } from "@/store/useMapStore";
+import { useState } from "react";
+import { Activity, Building2, ChevronDown, CircleHelp, Layers3, MapPinned, Route, SlidersHorizontal, Image as ImageIcon, Search } from "lucide-react";
+import { metricGroups, metrics } from "@/config/metrics";
+
+const workspaceDetails = {
+  demographics: { title: "People & housing", description: "Explore ward boundaries and 2011 census indicators." },
+  development: { title: "Development & roads", description: "Compare development levels and the street network." },
+  facilities: { title: "Facilities & centrality", description: "Explore access to public services across Kolkata." },
+  routing: { title: "Optimum routing", description: "Find the nearest service and plan a route." },
+};
+
+export function ControlPanel() {
+  const activeWorkspace = useMapStore((state) => state.activeWorkspace);
+  const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
+  const setWardLayerVisible = useMapStore((state) => state.setWardLayerVisible);
+  const rasterAvailable = useMapStore((state) => state.rasterAvailable);
+  const rasterVisible = useMapStore((state) => state.rasterVisible);
+  const rasterOpacity = useMapStore((state) => state.rasterOpacity);
+  const setRasterVisible = useMapStore((state) => state.setRasterVisible);
+  const setRasterOpacity = useMapStore((state) => state.setRasterOpacity);
+  const activeMetric = useMapStore((state) => state.activeMetric);
+  const setActiveMetric = useMapStore((state) => state.setActiveMetric);
+  const setFlyToWard = useMapStore((state) => state.setFlyToWard);
+  const [wardSearch, setWardSearch] = useState("");
+  const current = workspaceDetails[activeWorkspace];
+
+  const jumpToWard = () => {
+    const number = Number(wardSearch);
+    if (Number.isInteger(number) && number >= 1 && number <= 141) setFlyToWard(number);
+  };
+
+  return (
+    <aside className="control-panel">
+      <div className="panel-heading">
+        <div className="section-eyebrow">WORKSPACE  /  0{["demographics", "development", "facilities", "routing"].indexOf(activeWorkspace) + 1}</div>
+        <h1>{current.title}</h1>
+        <p>{current.description}</p>
+      </div>
+
+      <div className="panel-section">
+        <div className="panel-section-title"><span>MAP LAYERS</span><Layers3 size={14} /></div>
+        <label className="layer-row">
+          <span className="layer-label"><span className="layer-symbol boundary-symbol"><MapPinned size={15} /></span><span><strong>Ward boundaries</strong><small>141 administrative areas</small></span></span>
+          <input checked={wardLayerVisible} onChange={(event) => setWardLayerVisible(event.target.checked)} type="checkbox" aria-label="Show ward boundaries" />
+        </label>
+        <label className={`layer-row ${rasterAvailable ? "" : "layer-row-muted"}`}>
+          <span className="layer-label"><span className="layer-symbol raster-symbol"><ImageIcon size={15} /></span><span><strong>Georeferenced map</strong><small>{rasterAvailable ? "Historical reference image" : "Image & bounds not supplied"}</small></span></span>
+          <input checked={rasterVisible} disabled={!rasterAvailable} onChange={(event) => setRasterVisible(event.target.checked)} type="checkbox" aria-label="Show georeferenced map" />
+        </label>
+        <div className={`raster-opacity ${rasterAvailable ? "" : "is-disabled"}`}>
+          <div><span>IMAGE OPACITY</span><strong>{Math.round(rasterOpacity * 100)}%</strong></div>
+          <input type="range" min="0" max="100" value={Math.round(rasterOpacity * 100)} disabled={!rasterAvailable} onChange={(event) => setRasterOpacity(Number(event.target.value) / 100)} aria-label="Georeferenced image opacity" />
+        </div>
+        <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>
+        <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>Available in Phase 4</small></span></span><span className="coming-pill">SOON</span></div>
+      </div>
+
+      <div className="panel-section filter-section">
+        <div className="panel-section-title"><span>EXPLORE</span><SlidersHorizontal size={14} /></div>
+        <div className="select-label">JUMP TO WARD</div>
+        <div className="ward-search-control">
+          <Search size={14} />
+          <input aria-label="Ward number" type="number" min="1" max="141" placeholder="Enter ward number" value={wardSearch} onChange={(event) => setWardSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") jumpToWard(); }} />
+          <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
+        </div>
+        <div className="select-label">INDICATOR GROUP</div>
+        <select className="select-control metric-select" aria-label="Select ward indicator" value={activeMetric} onChange={(event) => setActiveMetric(event.target.value)}>
+          {metricGroups.map((group) => <optgroup key={group.id} label={group.label}>{metrics.filter((metric) => metric.group === group.id).map((metric) => <option key={metric.key} value={metric.key} disabled={!metric.available}>{metric.label}{metric.available ? "" : " · source needed"}</option>)}</optgroup>)}
+        </select>
+        <div className="select-label label-spaced">MAP STYLE</div>
+        <div className="select-control metric-status"><span><Activity size={15} /> Quantile · 5 classes</span><span className="status-mini">LIVE</span></div>
+        <p className="control-hint">Household indicators are listed and will unlock when the house-listing table is joined.</p>
+      </div>
+
+      <div className="panel-bottom">
+        <div className="data-status"><span className="status-dot" /><span><strong>WARD GEOMETRY</strong><small>141 wards loaded</small></span></div>
+        <button className="help-button" type="button"><CircleHelp size={15} /> Data & methods <ChevronDown size={13} /></button>
+      </div>
+    </aside>
+  );
+}
