@@ -1,0 +1,121 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getVersion, setWorkerUrl } from "maplibre-gl";
+import Map, { type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
+import { centroid } from "@turf/turf";
+import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
+import { WardLayer, wardColors } from "@/components/map/WardLayer";
+import { RasterOverlay } from "@/components/map/RasterOverlay";
+import { useMapStore } from "@/store/useMapStore";
+import { formatMetricValue, getMetric } from "@/config/metrics";
+import { metricValues, quantileBreaks } from "@/lib/classification";
+
+const mapStyle = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+
+setWorkerUrl(`/maplibre-gl-worker.mjs?v=${getVersion()}`);
+
+type WardProperties = { ward_no?: number; ward_name?: string };
+type WardFeature = { type: "Feature"; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon; properties: WardProperties & Record<string, unknown> };
+type WardCollection = { type: "FeatureCollection"; features: WardFeature[] };
+
+export function MapCanvas() {
+  const mapRef = useRef<MapRef>(null);
+  const [hovered, setHovered] = useState<WardProperties | null>(null);
+  const hoveredWard = useRef<number | null>(null);
+  const setHoveredWard = useMapStore((state) => state.setHoveredWard);
+  const setSelectedWard = useMapStore((state) => state.setSelectedWard);
+  const activeMetric = useMapStore((state) => state.activeMetric);
+  const flyToWard = useMapStore((state) => state.flyToWard);
+  const setFlyToWard = useMapStore((state) => state.setFlyToWard);
+  const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
+  const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
+  const metric = getMetric(activeMetric);
+  const breaks = useMemo(() => metric.available ? quantileBreaks(metricValues(wardFeatures, metric.key)) : [], [wardFeatures, metric]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/data/kolkata_wards_2011.geojson")
+      .then((response) => {
+        if (!response.ok) throw new Error("Ward data could not be loaded");
+        return response.json() as Promise<WardCollection>;
+      })
+      .then((collection) => { if (!cancelled) setWardFeatures(collection.features); })
+      .catch(() => { if (!cancelled) setWardFeatures([]); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!flyToWard || wardFeatures.length === 0) return;
+    const feature = wardFeatures.find((item) => Number(item.properties.ward_no) === flyToWard);
+    if (feature) {
+      const [longitude, latitude] = centroid(feature as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>).geometry.coordinates;
+      mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 13.2, duration: 700 });
+      setSelectedWard(flyToWard);
+    }
+    setFlyToWard(null);
+  }, [flyToWard, setFlyToWard, setSelectedWard, wardFeatures]);
+
+  const onMove = useCallback((event: MapLayerMouseEvent) => {
+    const map = mapRef.current?.getMap();
+    const nextWard = event.features?.[0]?.properties as WardProperties | undefined;
+    const nextId = nextWard?.ward_no ?? null;
+    if (map && hoveredWard.current !== null && hoveredWard.current !== nextId) {
+      map.setFeatureState({ source: "kolkata-wards", id: hoveredWard.current }, { hover: false });
+    }
+    if (map && nextId !== null) map.setFeatureState({ source: "kolkata-wards", id: nextId }, { hover: true });
+    hoveredWard.current = nextId;
+    setHovered(nextWard ?? null);
+    setHoveredWard(nextId);
+  }, [setHoveredWard]);
+
+  const onLeave = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (map && hoveredWard.current !== null) {
+      map.setFeatureState({ source: "kolkata-wards", id: hoveredWard.current }, { hover: false });
+    }
+    hoveredWard.current = null;
+    setHovered(null);
+    setHoveredWard(null);
+  }, [setHoveredWard]);
+
+  const onClick = useCallback((event: MapLayerMouseEvent) => {
+    const ward = event.features?.[0]?.properties as WardProperties | undefined;
+    if (ward?.ward_no) setSelectedWard(ward.ward_no);
+  }, [setSelectedWard]);
+
+  const zoom = (amount: number) => mapRef.current?.getMap().easeTo({ zoom: (mapRef.current?.getZoom() ?? 11) + amount, duration: 350 });
+
+  return (
+    <section className="map-frame" aria-label="Kolkata ward map">
+      <Map
+        ref={mapRef}
+        initialViewState={{ longitude: 88.3639, latitude: 22.5726, zoom: 10.7, pitch: 0 }}
+        mapStyle={mapStyle}
+        interactiveLayerIds={wardLayerVisible ? ["ward-fill"] : []}
+        onMouseMove={onMove}
+        onMouseLeave={onLeave}
+        onClick={onClick}
+        cursor={hovered ? "pointer" : "grab"}
+        attributionControl={false}
+        reuseMaps
+      >
+        <WardLayer visible={wardLayerVisible} metricKey={metric.available ? metric.key : null} breaks={breaks} />
+        <RasterOverlay />
+        <ScaleControl position="bottom-left" />
+      </Map>
+
+      <div className="map-top-chip"><span className="live-indicator" />KOLKATA DISTRICT <span className="chip-divider" /> 141 WARDS</div>
+      {metric.available && breaks.length > 0 && <div className="map-legend"><strong>{metric.label}</strong><small>{metric.unit}</small><div>{wardColors.slice(0, breaks.length + 1).map((color, index) => <span className="legend-row" key={color}><i style={{ background: color }} /><small>{index === 0 ? `≤ ${formatMetricValue(breaks[0], metric)}` : index === breaks.length ? `> ${formatMetricValue(breaks[index - 1], metric)}` : `${formatMetricValue(breaks[index - 1], metric)} – ${formatMetricValue(breaks[index], metric)}`}</small></span>)}</div><em>QUANTILE · {wardFeatures.length} WARDS</em></div>}
+      {hovered && <div className="ward-tooltip"><span>WARD {hovered.ward_no}</span><strong>{hovered.ward_name?.replace("Kolkata (M Corp.) ", "") ?? "Kolkata Municipal Corporation"}</strong><small>Click to inspect ward</small></div>}
+      <div className="map-tool-stack" aria-label="Map controls">
+        <button type="button" aria-label="Zoom in" onClick={() => zoom(1)}><Plus size={16} /></button>
+        <button type="button" aria-label="Zoom out" onClick={() => zoom(-1)}><Minus size={16} /></button>
+        <span />
+        <button type="button" aria-label="Center on Kolkata" onClick={() => mapRef.current?.flyTo({ center: [88.3639, 22.5726], zoom: 10.7, duration: 600 })}><LocateFixed size={15} /></button>
+        <button type="button" aria-label="Toggle full screen" onClick={() => { const element = mapRef.current?.getContainer(); if (element?.requestFullscreen) void element.requestFullscreen(); }}><Maximize2 size={14} /></button>
+      </div>
+      <div className="map-attribution">© OpenStreetMap contributors · © CARTO</div>
+    </section>
+  );
+}
