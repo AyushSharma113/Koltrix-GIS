@@ -162,7 +162,8 @@ export function MapCanvas() {
   const facilityMetricKey = facilityMetricKeys[activeFacilityDimension][facilityMetricMode];
   const mapMetricKey = activeWorkspace === "facilities"
     ? facilityMetricsReady ? facilityMetricKey : null
-    : isDevelopment ? isRoadDensity ? roadDensityMetric.key : developmentIndexMetric.key : metric.available ? metric.key : null;
+    : activeWorkspace === "routing" ? null
+      : isDevelopment ? isRoadDensity ? roadDensityMetric.key : developmentIndexMetric.key : metric.available ? metric.key : null;
   const facilityMetric = {
     label: `${facilityDimensionLabels[activeFacilityDimension]} facilities · ${facilityMetricMode === "per_1k" ? "per 1,000 people" : "density"}`,
     unit: facilityMetricMode === "per_1k" ? "facilities / 1,000 people" : "facilities / km²",
