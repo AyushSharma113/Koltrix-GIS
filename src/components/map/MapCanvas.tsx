@@ -10,6 +10,7 @@ import { RasterOverlay } from "@/components/map/RasterOverlay";
 import { useMapStore } from "@/store/useMapStore";
 import { formatMetricValue, getMetric } from "@/config/metrics";
 import { metricValues, quantileBreaks } from "@/lib/classification";
+import { addDevelopmentIndex, developmentIndexDescription } from "@/lib/development";
 
 const mapStyle = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 
@@ -25,13 +26,22 @@ export function MapCanvas() {
   const hoveredWard = useRef<number | null>(null);
   const setHoveredWard = useMapStore((state) => state.setHoveredWard);
   const setSelectedWard = useMapStore((state) => state.setSelectedWard);
+  const activeWorkspace = useMapStore((state) => state.activeWorkspace);
   const activeMetric = useMapStore((state) => state.activeMetric);
   const flyToWard = useMapStore((state) => state.flyToWard);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
   const metric = getMetric(activeMetric);
-  const breaks = useMemo(() => metric.available ? quantileBreaks(metricValues(wardFeatures, metric.key)) : [], [wardFeatures, metric]);
+  const isDevelopment = activeWorkspace === "development";
+  const developmentFeatures = useMemo(() => addDevelopmentIndex(wardFeatures), [wardFeatures]);
+  const displayFeatures = isDevelopment ? developmentFeatures : wardFeatures;
+  const wardData = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: "FeatureCollection",
+    features: displayFeatures as GeoJSON.Feature[],
+  }), [displayFeatures]);
+  const mapMetricKey = isDevelopment ? "dev_index" : metric.available ? metric.key : null;
+  const breaks = mapMetricKey ? quantileBreaks(metricValues(displayFeatures, mapMetricKey)) : [];
 
   useEffect(() => {
     let cancelled = false;
@@ -104,13 +114,16 @@ export function MapCanvas() {
         attributionControl={false}
         reuseMaps
       >
-        <WardLayer visible={wardLayerVisible} metricKey={metric.available ? metric.key : null} breaks={breaks} />
+        <WardLayer visible={wardLayerVisible} metricKey={mapMetricKey} breaks={breaks} data={wardData} />
         <RasterOverlay />
         <ScaleControl position="bottom-left" />
       </Map>
 
       <div className="map-top-chip"><span className="live-indicator" />KOLKATA DISTRICT <span className="chip-divider" /> 141 WARDS</div>
-      {metric.available && breaks.length > 0 && <div className="map-legend"><strong>{metric.label}</strong><small>{metric.unit}</small><div>{wardColors.slice(0, breaks.length + 1).map((color, index) => <span className="legend-row" key={color}><i style={{ background: color }} /><small>{index === 0 ? `≤ ${formatMetricValue(breaks[0], metric)}` : index === breaks.length ? `> ${formatMetricValue(breaks[index - 1], metric)}` : `${formatMetricValue(breaks[index - 1], metric)} – ${formatMetricValue(breaks[index], metric)}`}</small></span>)}</div><em>QUANTILE · {wardFeatures.length} WARDS</em></div>}
+      {mapMetricKey && breaks.length > 0 && <div className="map-legend"><strong>{isDevelopment ? "Development index" : metric.label}</strong><small>{isDevelopment ? "relative score · 0–100" : metric.unit}</small><div>{wardColors.slice(0, breaks.length + 1).map((color, index) => {
+        const formatBreak = (value: number) => isDevelopment ? `${Math.round(value)} / 100` : formatMetricValue(value, metric);
+        return <span className="legend-row" key={color}><i style={{ background: color }} /><small>{index === 0 ? `≤ ${formatBreak(breaks[0])}` : index === breaks.length ? `> ${formatBreak(breaks[index - 1])}` : `${formatBreak(breaks[index - 1])} – ${formatBreak(breaks[index])}`}</small></span>;
+      })}</div><em>QUANTILE · {wardFeatures.length} WARDS</em>{isDevelopment && <p className="legend-method">{developmentIndexDescription}</p>}</div>}
       {hovered && <div className="ward-tooltip"><span>WARD {hovered.ward_no}</span><strong>{hovered.ward_name?.replace("Kolkata (M Corp.) ", "") ?? "Kolkata Municipal Corporation"}</strong><small>Click to inspect ward</small></div>}
       <div className="map-tool-stack" aria-label="Map controls">
         <button type="button" aria-label="Zoom in" onClick={() => zoom(1)}><Plus size={16} /></button>

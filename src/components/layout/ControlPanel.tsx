@@ -7,7 +7,7 @@ import { metricGroups, metrics } from "@/config/metrics";
 
 const workspaceDetails = {
   demographics: { title: "People & housing", description: "Explore ward boundaries and 2011 census indicators." },
-  development: { title: "Development & roads", description: "Compare development levels and the street network." },
+  development: { title: "Development & roads", description: "Compare Census-based development scores and the street network." },
   facilities: { title: "Facilities & centrality", description: "Explore access to public services across Kolkata." },
   routing: { title: "Optimum routing", description: "Find the nearest service and plan a route." },
 };
@@ -66,13 +66,19 @@ export function ControlPanel() {
           <input aria-label="Ward number" type="number" min="1" max="141" placeholder="Enter ward number" value={wardSearch} onChange={(event) => setWardSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") jumpToWard(); }} />
           <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
         </div>
-        <div className="select-label">INDICATOR GROUP</div>
-        <select className="select-control metric-select" aria-label="Select ward indicator" value={activeMetric} onChange={(event) => setActiveMetric(event.target.value)}>
-          {metricGroups.map((group) => <optgroup key={group.id} label={group.label}>{metrics.filter((metric) => metric.group === group.id).map((metric) => <option key={metric.key} value={metric.key} disabled={!metric.available}>{metric.label}{metric.available ? "" : " · source needed"}</option>)}</optgroup>)}
-        </select>
-        <div className="select-label label-spaced">MAP STYLE</div>
-        <div className="select-control metric-status"><span><Activity size={15} /> Quantile · 5 classes</span><span className="status-mini">LIVE</span></div>
-        <p className="control-hint">Household indicators are listed and will unlock when the house-listing table is joined.</p>
+        {activeWorkspace === "development" ? <>
+          <div className="select-label">DEVELOPMENT INDEX</div>
+          <div className="select-control metric-status"><span><Activity size={15} /> Census proxy · 0–100</span><span className="status-mini">LIVE</span></div>
+          <p className="control-hint">Equal-weight literacy and worker-share indicators. Housing, amenities, and road access are not included until their source metrics are available.</p>
+        </> : <>
+          <div className="select-label">INDICATOR GROUP</div>
+          <select className="select-control metric-select" aria-label="Select ward indicator" value={activeMetric} onChange={(event) => setActiveMetric(event.target.value)}>
+            {metricGroups.map((group) => <optgroup key={group.id} label={group.label}>{metrics.filter((metric) => metric.group === group.id).map((metric) => <option key={metric.key} value={metric.key} disabled={!metric.available}>{metric.label}{metric.available ? "" : " · source needed"}</option>)}</optgroup>)}
+          </select>
+          <div className="select-label label-spaced">MAP STYLE</div>
+          <div className="select-control metric-status"><span><Activity size={15} /> Quantile · 5 classes</span><span className="status-mini">LIVE</span></div>
+          <p className="control-hint">Household indicators are listed and will unlock when the house-listing table is joined.</p>
+        </>}
       </div>
 
       <div className="panel-bottom">

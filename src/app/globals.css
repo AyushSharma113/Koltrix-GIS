@@ -135,6 +135,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .legend-row > i { width: 10px; height: 8px; border-radius: 2px; flex: 0 0 auto; }
 .legend-row > small { overflow: hidden; color: #aeb4ae; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .map-legend em { display: block; border-top: 1px solid #292d31; padding-top: 7px; color: #6f777c; font: 7px ui-monospace, monospace; font-style: normal; letter-spacing: .08em; }
+.map-legend .legend-method { margin: 8px 0 0; color: #777f82; font-size: 7px; line-height: 1.45; }
 .live-indicator { width: 5px; height: 5px; }
 .chip-divider { width: 1px; height: 11px; background: #45494b; margin: 0 1px; }
 .map-tool-stack { position: absolute; right: 15px; bottom: 39px; z-index: 2; display: flex; flex-direction: column; gap: 1px; padding: 4px; border: 1px solid #363a40; border-radius: 8px; background: #111318ed; box-shadow: 0 6px 20px #0005; }

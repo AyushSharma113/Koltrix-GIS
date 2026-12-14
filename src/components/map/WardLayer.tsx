@@ -15,11 +15,21 @@ function wardFill(metricKey: string | null, breaks: number[]): ExpressionSpecifi
   return ["case", ["boolean", ["feature-state", "hover"], false], "#e4ffb3", graduated] as ExpressionSpecification;
 }
 
-export function WardLayer({ visible, metricKey, breaks }: { visible: boolean; metricKey: string | null; breaks: number[] }) {
+export function WardLayer({
+  visible,
+  metricKey,
+  breaks,
+  data,
+}: {
+  visible: boolean;
+  metricKey: string | null;
+  breaks: number[];
+  data: GeoJSON.FeatureCollection;
+}) {
   if (!visible) return null;
 
   return (
-    <Source id="kolkata-wards" type="geojson" data="/data/kolkata_wards_2011.geojson" promoteId="ward_no">
+    <Source id="kolkata-wards" type="geojson" data={data} promoteId="ward_no">
       <Layer
         id="ward-fill"
         type="fill"
