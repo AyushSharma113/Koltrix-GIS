@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getVersion, setWorkerUrl } from "maplibre-gl";
-import Map, { Popup, type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
-import { bbox, booleanPointInPolygon } from "@turf/turf";
-import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
+import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
+import { bbox, booleanPointInPolygon, centroid, nearestPoint, point } from "@turf/turf";
+import { LocateFixed, Maximize2, Plus, Minus, Route } from "lucide-react";
 import { WardLayer, wardColors } from "@/components/map/WardLayer";
 import { RoadLayer } from "@/components/map/RoadLayer";
 import { FacilityLayer, facilityDimensionColors } from "@/components/map/FacilityLayer";
@@ -62,10 +62,20 @@ export function MapCanvas() {
   const facilityMetricMode = useMapStore((state) => state.facilityMetricMode);
   const overlapVisible = useMapStore((state) => state.overlapVisible);
   const facilityBufferRadius = useMapStore((state) => state.facilityBufferRadius);
+  const routingOrigin = useMapStore((state) => state.routingOrigin);
+  const setRoutingOrigin = useMapStore((state) => state.setRoutingOrigin);
+  const routingDimension = useMapStore((state) => state.routingDimension);
+  const routingProfile = useMapStore((state) => state.routingProfile);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
   const [facilityFeatures, setFacilityFeatures] = useState<FacilityCollection | null>(null);
   const [facilityStatus, setFacilityStatus] = useState<"loading" | "ready" | "missing">("loading");
   const [selectedFacility, setSelectedFacility] = useState<{ coordinates: [number, number]; properties: FacilityProperties } | null>(null);
+  const [routeState, setRouteState] = useState<{
+    key: string;
+    status: "ready" | "error";
+    result?: { geometry: GeoJSON.LineString | GeoJSON.MultiLineString; distance_m: number; duration_s: number };
+    error?: string;
+  } | null>(null);
   const metric = getMetric(activeMetric);
   const isDevelopment = activeWorkspace === "development";
   const isRoadDensity = isDevelopment && activeDevelopmentMetric === "road_density";
@@ -152,7 +162,8 @@ export function MapCanvas() {
   const facilityMetricKey = facilityMetricKeys[activeFacilityDimension][facilityMetricMode];
   const mapMetricKey = activeWorkspace === "facilities"
     ? facilityMetricsReady ? facilityMetricKey : null
-    : isDevelopment ? isRoadDensity ? roadDensityMetric.key : developmentIndexMetric.key : metric.available ? metric.key : null;
+    : activeWorkspace === "routing" ? null
+      : isDevelopment ? isRoadDensity ? roadDensityMetric.key : developmentIndexMetric.key : metric.available ? metric.key : null;
   const facilityMetric = {
     label: `${facilityDimensionLabels[activeFacilityDimension]} facilities · ${facilityMetricMode === "per_1k" ? "per 1,000 people" : "density"}`,
     unit: facilityMetricMode === "per_1k" ? "facilities / 1,000 people" : "facilities / km²",
@@ -167,6 +178,57 @@ export function MapCanvas() {
       return null;
     }
   }, [facilityBufferRadius, facilityFeatures, overlapVisible, visibleDimensions]);
+  const nearestFacility = useMemo(() => {
+    if (!routingOrigin || !facilityFeatures) return null;
+    const candidates = facilityFeatures.features.filter((feature) => feature.geometry.type === "Point" && feature.properties.dimension === routingDimension);
+    if (candidates.length === 0) return null;
+    return nearestPoint(point(routingOrigin), {
+      type: "FeatureCollection",
+      features: candidates as GeoJSON.Feature<GeoJSON.Point, FacilityProperties>[],
+    }) as GeoJSON.Feature<GeoJSON.Point, FacilityProperties>;
+  }, [facilityFeatures, routingDimension, routingOrigin]);
+  const routeKey = routingOrigin && nearestFacility && activeWorkspace === "routing"
+    ? JSON.stringify([routingOrigin, nearestFacility.geometry.coordinates, routingProfile])
+    : null;
+  const activeRouteState = routeKey && routeState?.key === routeKey ? routeState : null;
+  const routeStatus = routeKey ? activeRouteState?.status ?? "loading" : "idle";
+  const routeResult = activeRouteState?.result ?? null;
+  const routeError = activeRouteState?.error ?? null;
+
+  useEffect(() => {
+    if (activeWorkspace !== "routing" || !routingOrigin || !nearestFacility || !routeKey) return;
+
+    const controller = new AbortController();
+    fetch("/api/route", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        origin: routingOrigin,
+        destination: nearestFacility.geometry.coordinates,
+        profile: routingProfile,
+      }),
+      signal: controller.signal,
+    }).then(async (response) => {
+      const payload = await response.json() as {
+        geometry?: GeoJSON.LineString | GeoJSON.MultiLineString;
+        distance_m?: number;
+        duration_s?: number;
+        error?: { message?: string };
+      };
+      if (!response.ok || !payload.geometry || !Number.isFinite(payload.distance_m) || !Number.isFinite(payload.duration_s)) {
+        throw new Error(payload.error?.message || "A route could not be found for these points.");
+      }
+      setRouteState({
+        key: routeKey,
+        status: "ready",
+        result: { geometry: payload.geometry, distance_m: payload.distance_m!, duration_s: payload.duration_s! },
+      });
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      setRouteState({ key: routeKey, status: "error", error: error instanceof Error ? error.message : "Routing is temporarily unavailable." });
+    });
+    return () => controller.abort();
+  }, [activeWorkspace, nearestFacility, routeKey, routingOrigin, routingProfile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -242,6 +304,20 @@ export function MapCanvas() {
   }, [setHoveredWard]);
 
   const onClick = useCallback((event: MapLayerMouseEvent) => {
+    if (activeWorkspace === "routing") {
+      const ward = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
+      if (ward?.ward_no) {
+        const selected = wardFeatures.find((feature) => Number(feature.properties.ward_no) === Number(ward.ward_no));
+        if (selected) {
+          const center = centroid(selected as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>);
+          setRoutingOrigin(center.geometry.coordinates as [number, number]);
+          setSelectedWard(Number(ward.ward_no));
+          return;
+        }
+      }
+      setRoutingOrigin(event.lngLat.toArray() as [number, number]);
+      return;
+    }
     const facility = event.features?.find((feature) => feature.layer.id === "facility-points" || feature.layer.id === "facility-clusters");
     if (facility) {
       const properties = facility.properties as FacilityProperties;
@@ -256,7 +332,7 @@ export function MapCanvas() {
     setSelectedFacility(null);
     const ward = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
     if (ward?.ward_no) setSelectedWard(ward.ward_no);
-  }, [setSelectedWard]);
+  }, [activeWorkspace, setRoutingOrigin, setSelectedWard, wardFeatures]);
 
   const zoom = (amount: number) => mapRef.current?.getMap().easeTo({ zoom: (mapRef.current?.getZoom() ?? 11) + amount, duration: 350 });
 
@@ -273,7 +349,7 @@ export function MapCanvas() {
         onMouseMove={onMove}
         onMouseLeave={onLeave}
         onClick={onClick}
-        cursor={hovered ? "pointer" : "grab"}
+        cursor={activeWorkspace === "routing" ? "crosshair" : hovered ? "pointer" : "grab"}
         attributionControl={false}
         reuseMaps
       >
@@ -289,6 +365,20 @@ export function MapCanvas() {
           </div>
         </Popup>}
         <RasterOverlay />
+        {activeWorkspace === "routing" && routeResult && <Source id="optimum-route" type="geojson" data={{
+          type: "Feature",
+          properties: {},
+          geometry: routeResult.geometry,
+        }}>
+          <Layer id="optimum-route-outline" type="line" layout={{ "line-cap": "round", "line-join": "round" }} paint={{ "line-color": "#111510", "line-width": 8, "line-opacity": 0.85 }} />
+          <Layer id="optimum-route-line" type="line" layout={{ "line-cap": "round", "line-join": "round" }} paint={{ "line-color": "#c7f36b", "line-width": 4, "line-opacity": 0.95 }} />
+        </Source>}
+        {activeWorkspace === "routing" && routingOrigin && <Marker longitude={routingOrigin[0]} latitude={routingOrigin[1]} anchor="center">
+          <span className="routing-map-marker routing-origin-marker" aria-label="Route origin" title="Route origin">A</span>
+        </Marker>}
+        {activeWorkspace === "routing" && nearestFacility && <Marker longitude={nearestFacility.geometry.coordinates[0]} latitude={nearestFacility.geometry.coordinates[1]} anchor="center">
+          <span className="routing-map-marker routing-destination-marker" aria-label="Nearest matching facility" title={nearestFacility.properties.name?.trim() || `${routingDimension} facility`}>B</span>
+        </Marker>}
         <ScaleControl position="bottom-left" />
       </Map>
 
@@ -307,6 +397,14 @@ export function MapCanvas() {
       </div>
       <div className="map-attribution">{activeWorkspace === "facilities" ? "© OpenStreetMap contributors · Overture Maps Foundation · © CARTO" : "© OpenStreetMap contributors · © CARTO"}</div>
       {activeWorkspace === "facilities" && facilityStatus === "missing" && <div className="map-data-notice">Facility GeoJSON is not available yet. Add <code>kolkata_facilities.geojson</code> to <code>public/data/</code> to enable the point layer.</div>}
+      {activeWorkspace === "routing" && routingOrigin && facilityStatus === "ready" && !nearestFacility && <div className="map-data-notice">No {routingDimension} facilities found for the selected origin.</div>}
+      {activeWorkspace === "routing" && routingOrigin && nearestFacility && <div className="routing-destination-chip"><span className="routing-map-marker routing-destination-marker">B</span><span><strong>{nearestFacility.properties.name?.trim() || nearestFacility.properties.sub_type || `${routingDimension} facility`}</strong><small>Nearest {routingDimension} facility</small></span></div>}
+      {activeWorkspace === "routing" && routingOrigin && nearestFacility && <div className="routing-summary-card" aria-live="polite">
+        <div className="routing-summary-heading"><span><Route size={14} /> TRIP SUMMARY</span><span className={`routing-summary-status ${routeStatus}`}>{routeStatus === "loading" ? "ROUTING" : routeStatus === "ready" ? "READY" : routeStatus === "error" ? "UNAVAILABLE" : ""}</span></div>
+        {routeStatus === "loading" && <p>Finding the best road route…</p>}
+        {routeStatus === "error" && <p className="routing-summary-error">{routeError}</p>}
+        {routeStatus === "ready" && routeResult && <div className="routing-summary-metrics"><div><strong>{(routeResult.distance_m / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}<small> km</small></strong><span>DISTANCE</span></div><i /><div><strong>{Math.max(1, Math.round(routeResult.duration_s / 60))}<small> min</small></strong><span>EST. TIME</span></div></div>}
+      </div>}
       {activeWorkspace === "facilities" && overlapVisible && facilityFeatures && overlapZones?.features.length === 0 && <div className="map-overlap-empty">No overlap zones found for the selected dimensions at {facilityBufferRadius === 500 ? "500 m" : "1 km"}.</div>}
     </section>
   );

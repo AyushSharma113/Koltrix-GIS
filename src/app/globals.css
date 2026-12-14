@@ -130,7 +130,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 
 .map-column { min-height: 0; position: relative; display: flex; flex-direction: column; gap: 8px; }
 .map-frame { min-height: 0; flex: 1; position: relative; overflow: hidden; border: 1px solid #282a2f; border-radius: 11px; background: #13161a; }
-.map-frame .maplibregl-map { position: absolute; inset: 0; }
+.map-frame .maplibregl-map { position: absolute !important; inset: 0; width: auto !important; height: auto !important; }
 .map-frame .maplibregl-ctrl-bottom-right { right: 10px; bottom: 122px; }
 .map-frame .maplibregl-ctrl-group { overflow: hidden; border: 1px solid #3a3d42; border-radius: 7px; background: #111318e8; box-shadow: 0 5px 15px #0005; }
 .map-frame .maplibregl-ctrl button { filter: invert(.8); }
@@ -255,6 +255,40 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .ward-stat-row:last-child { border-bottom: 0; }
 .ward-stat-row strong { color: #d6d9d1; font-size: 9px; font-weight: 550; white-space: nowrap; }
 .inspector-footnote { margin: 2px 14px 14px; color: #70777d; font-size: 8px; line-height: 1.55; }
+.routing-mode-control { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.routing-mode-control button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; border: 1px solid #30343a; border-radius: 6px; background: #17191e; color: #8d9497; font-size: 9px; cursor: pointer; }
+.routing-mode-control button:hover { border-color: #4b5740; color: #d1d9c8; }
+.routing-mode-control button.is-active { border-color: #617344; background: #252d1d; color: #c9eb8c; }
+.routing-origin-card { display: flex; align-items: center; gap: 9px; min-width: 0; margin-top: 12px; padding: 10px; border: 1px solid #2c3233; border-radius: 7px; background: #15191a; }
+.routing-origin-card > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.routing-origin-card strong { color: #dce1d9; font-size: 9px; font-weight: 550; }
+.routing-origin-card small { overflow: hidden; color: #7f8888; font-size: 8px; line-height: 1.35; text-overflow: ellipsis; }
+.routing-origin-card button { border: 0; background: transparent; color: #b9d87e; font-size: 8px; cursor: pointer; }
+.routing-origin-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #65706b; }
+.routing-origin-dot.is-set { background: #b5ec43; box-shadow: 0 0 9px #b5ec4380; }
+.routing-map-marker { display: grid; width: 27px; height: 27px; place-items: center; border: 2px solid #111510; border-radius: 50%; box-shadow: 0 2px 8px #0009; color: #101510; font: 700 11px ui-monospace, monospace; }
+.routing-origin-marker { background: #c7f36b; }
+.routing-destination-marker { background: #ff8d76; }
+.routing-destination-chip { position: absolute; top: 56px; left: 16px; z-index: 2; display: flex; align-items: center; gap: 9px; max-width: min(280px, calc(100% - 32px)); padding: 8px 10px; border: 1px solid #3d4640; border-radius: 7px; background: #111510ed; box-shadow: 0 6px 20px #0005; }
+.routing-destination-chip .routing-map-marker { width: 22px; height: 22px; flex: 0 0 auto; font-size: 9px; }
+.routing-destination-chip > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.routing-destination-chip strong { overflow: hidden; color: #e0e5dc; font-size: 9px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.routing-destination-chip small { color: #8b9589; font-size: 8px; }
+.routing-summary-card { position: absolute; left: 15px; bottom: 35px; z-index: 3; width: 226px; padding: 11px 12px; border: 1px solid #343a35; border-radius: 8px; background: #111510ef; box-shadow: 0 7px 22px #0006; }
+.routing-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #aeb8a6; font: 8px ui-monospace, monospace; letter-spacing: .08em; }
+.routing-summary-heading > span:first-child { display: flex; align-items: center; gap: 6px; }
+.routing-summary-heading svg { color: #c7f36b; }
+.routing-summary-status { color: #b7e663; font-size: 7px; }
+.routing-summary-status.loading { color: #e3c779; }
+.routing-summary-status.error { color: #ff9d8f; }
+.routing-summary-card p { margin: 12px 0 2px; color: #afb5ad; font-size: 9px; line-height: 1.5; }
+.routing-summary-card .routing-summary-error { color: #e6afa6; }
+.routing-summary-metrics { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.routing-summary-metrics > div { display: flex; flex-direction: column; gap: 4px; }
+.routing-summary-metrics strong { color: #e9eee3; font-size: 19px; font-weight: 550; letter-spacing: -.03em; }
+.routing-summary-metrics strong small { color: #a9b19f; font-size: 10px; font-weight: 450; }
+.routing-summary-metrics span { color: #7f897b; font: 7px ui-monospace, monospace; letter-spacing: .08em; }
+.routing-summary-metrics > i { height: 27px; width: 1px; background: #343a35; }
 
 @media (max-width: 1180px) {
   .workspace-grid { grid-template-columns: 225px minmax(380px, 1fr); }
