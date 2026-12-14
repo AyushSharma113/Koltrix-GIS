@@ -4,6 +4,8 @@ import { useMapStore } from "@/store/useMapStore";
 import { useState } from "react";
 import { Activity, Building2, ChevronDown, CircleHelp, Layers3, MapPinned, Route, SlidersHorizontal, Image as ImageIcon, Search } from "lucide-react";
 import { metricGroups, metrics } from "@/config/metrics";
+import { facilityDimensionColors } from "@/components/map/FacilityLayer";
+import { facilityDimensions } from "@/store/useMapStore";
 
 const workspaceDetails = {
   demographics: { title: "People & housing", description: "Explore ward boundaries and 2011 census indicators." },
@@ -30,6 +32,10 @@ export function ControlPanel() {
   const activeDevelopmentMetric = useMapStore((state) => state.activeDevelopmentMetric);
   const setActiveDevelopmentMetric = useMapStore((state) => state.setActiveDevelopmentMetric);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
+  const facilitiesVisible = useMapStore((state) => state.facilitiesVisible);
+  const setFacilitiesVisible = useMapStore((state) => state.setFacilitiesVisible);
+  const facilityFilters = useMapStore((state) => state.facilityFilters);
+  const setFacilityFilter = useMapStore((state) => state.setFacilityFilter);
   const [wardSearch, setWardSearch] = useState("");
   const current = workspaceDetails[activeWorkspace];
 
@@ -64,7 +70,10 @@ export function ControlPanel() {
           <span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>34,625 classified road lines</small></span></span>
           <input checked={roadLayerVisible} onChange={(event) => setRoadLayerVisible(event.target.checked)} type="checkbox" aria-label="Show road network" />
         </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>}
-        <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>Available in Phase 4</small></span></span><span className="coming-pill">SOON</span></div>
+        {activeWorkspace === "facilities" ? <label className="layer-row">
+          <span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>GeoJSON source required</small></span></span>
+          <input checked={facilitiesVisible} onChange={(event) => setFacilitiesVisible(event.target.checked)} type="checkbox" aria-label="Show public facilities" />
+        </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>Available in Phase 4</small></span></span><span className="coming-pill">SOON</span></div>}
       </div>
 
       <div className="panel-section filter-section">
@@ -75,7 +84,16 @@ export function ControlPanel() {
           <input aria-label="Ward number" type="number" min="1" max="141" placeholder="Enter ward number" value={wardSearch} onChange={(event) => setWardSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") jumpToWard(); }} />
           <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
         </div>
-        {activeWorkspace === "development" ? <>
+        {activeWorkspace === "facilities" ? <>
+          <div className="select-label">FACILITY DIMENSIONS</div>
+          <div className="facility-filter-list">
+            {facilityDimensions.map((dimension) => <label className="facility-filter-row" key={dimension}>
+              <span><i style={{ background: facilityDimensionColors[dimension] }} /><strong>{dimension[0].toUpperCase() + dimension.slice(1)}</strong></span>
+              <input checked={facilityFilters[dimension]} onChange={(event) => setFacilityFilter(dimension, event.target.checked)} type="checkbox" aria-label={`Show ${dimension} facilities`} />
+            </label>)}
+          </div>
+          <p className="control-hint">Point markers cluster at smaller scales. Facility data and OSM attribution are required before analysis is available.</p>
+        </> : activeWorkspace === "development" ? <>
           <div className="select-label">DEVELOPMENT MAP</div>
           <select className="select-control metric-select" aria-label="Select development map metric" value={activeDevelopmentMetric} onChange={(event) => setActiveDevelopmentMetric(event.target.value as "development_index" | "road_density")}>
             <option value="development_index">Development index</option>
