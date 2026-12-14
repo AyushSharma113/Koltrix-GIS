@@ -7,7 +7,7 @@ import { metricGroups, metrics } from "@/config/metrics";
 
 const workspaceDetails = {
   demographics: { title: "People & housing", description: "Explore ward boundaries and 2011 census indicators." },
-  development: { title: "Development & roads", description: "Compare development levels and the street network." },
+  development: { title: "Development & roads", description: "Compare Census-based development scores and the street network." },
   facilities: { title: "Facilities & centrality", description: "Explore access to public services across Kolkata." },
   routing: { title: "Optimum routing", description: "Find the nearest service and plan a route." },
 };
@@ -16,6 +16,8 @@ export function ControlPanel() {
   const activeWorkspace = useMapStore((state) => state.activeWorkspace);
   const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
   const setWardLayerVisible = useMapStore((state) => state.setWardLayerVisible);
+  const roadLayerVisible = useMapStore((state) => state.roadLayerVisible);
+  const setRoadLayerVisible = useMapStore((state) => state.setRoadLayerVisible);
   const rasterAvailable = useMapStore((state) => state.rasterAvailable);
   const rasterVisible = useMapStore((state) => state.rasterVisible);
   const rasterOpacity = useMapStore((state) => state.rasterOpacity);
@@ -23,6 +25,10 @@ export function ControlPanel() {
   const setRasterOpacity = useMapStore((state) => state.setRasterOpacity);
   const activeMetric = useMapStore((state) => state.activeMetric);
   const setActiveMetric = useMapStore((state) => state.setActiveMetric);
+  const developmentWeights = useMapStore((state) => state.developmentWeights);
+  const setDevelopmentWeight = useMapStore((state) => state.setDevelopmentWeight);
+  const activeDevelopmentMetric = useMapStore((state) => state.activeDevelopmentMetric);
+  const setActiveDevelopmentMetric = useMapStore((state) => state.setActiveDevelopmentMetric);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const [wardSearch, setWardSearch] = useState("");
   const current = workspaceDetails[activeWorkspace];
@@ -54,7 +60,10 @@ export function ControlPanel() {
           <div><span>IMAGE OPACITY</span><strong>{Math.round(rasterOpacity * 100)}%</strong></div>
           <input type="range" min="0" max="100" value={Math.round(rasterOpacity * 100)} disabled={!rasterAvailable} onChange={(event) => setRasterOpacity(Number(event.target.value) / 100)} aria-label="Georeferenced image opacity" />
         </div>
-        <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>
+        {activeWorkspace === "development" ? <label className="layer-row">
+          <span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>34,625 classified road lines</small></span></span>
+          <input checked={roadLayerVisible} onChange={(event) => setRoadLayerVisible(event.target.checked)} type="checkbox" aria-label="Show road network" />
+        </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>}
         <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>Available in Phase 4</small></span></span><span className="coming-pill">SOON</span></div>
       </div>
 
@@ -66,13 +75,29 @@ export function ControlPanel() {
           <input aria-label="Ward number" type="number" min="1" max="141" placeholder="Enter ward number" value={wardSearch} onChange={(event) => setWardSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") jumpToWard(); }} />
           <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
         </div>
-        <div className="select-label">INDICATOR GROUP</div>
-        <select className="select-control metric-select" aria-label="Select ward indicator" value={activeMetric} onChange={(event) => setActiveMetric(event.target.value)}>
-          {metricGroups.map((group) => <optgroup key={group.id} label={group.label}>{metrics.filter((metric) => metric.group === group.id).map((metric) => <option key={metric.key} value={metric.key} disabled={!metric.available}>{metric.label}{metric.available ? "" : " · source needed"}</option>)}</optgroup>)}
-        </select>
-        <div className="select-label label-spaced">MAP STYLE</div>
-        <div className="select-control metric-status"><span><Activity size={15} /> Quantile · 5 classes</span><span className="status-mini">LIVE</span></div>
-        <p className="control-hint">Household indicators are listed and will unlock when the house-listing table is joined.</p>
+        {activeWorkspace === "development" ? <>
+          <div className="select-label">DEVELOPMENT MAP</div>
+          <select className="select-control metric-select" aria-label="Select development map metric" value={activeDevelopmentMetric} onChange={(event) => setActiveDevelopmentMetric(event.target.value as "development_index" | "road_density")}>
+            <option value="development_index">Development index</option>
+            <option value="road_density">Road density · km/km²</option>
+          </select>
+          {activeDevelopmentMetric === "development_index" ? <>
+            <div className="select-control metric-status development-status"><span><Activity size={15} /> Census + roads · 0–100</span><span className="status-mini">LIVE</span></div>
+            <label className="weight-slider"><span><strong>Education</strong><b>{developmentWeights.education}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.education} onChange={(event) => setDevelopmentWeight("education", Number(event.target.value))} aria-label="Education weight" /></label>
+            <label className="weight-slider"><span><strong>Employment</strong><b>{developmentWeights.employment}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.employment} onChange={(event) => setDevelopmentWeight("employment", Number(event.target.value))} aria-label="Employment weight" /></label>
+            <label className="weight-slider"><span><strong>Connectivity</strong><b>{developmentWeights.connectivity}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.connectivity} onChange={(event) => setDevelopmentWeight("connectivity", Number(event.target.value))} aria-label="Connectivity weight" /></label>
+            <p className="weight-hint">Scores update immediately. Weights normalize to their total; all-zero weights give a neutral score of 50.</p>
+            <p className="control-hint">Uses literacy, worker-share, and road-density indicators. Housing and amenity metrics remain unavailable without their source data.</p>
+          </> : <p className="control-hint">Road density is total road length divided by each ward’s area. Road statistics are also shown in the ward inspector.</p>}
+        </> : <>
+          <div className="select-label">INDICATOR GROUP</div>
+          <select className="select-control metric-select" aria-label="Select ward indicator" value={activeMetric} onChange={(event) => setActiveMetric(event.target.value)}>
+            {metricGroups.map((group) => <optgroup key={group.id} label={group.label}>{metrics.filter((metric) => metric.group === group.id).map((metric) => <option key={metric.key} value={metric.key} disabled={!metric.available}>{metric.label}{metric.available ? "" : " · source needed"}</option>)}</optgroup>)}
+          </select>
+          <div className="select-label label-spaced">MAP STYLE</div>
+          <div className="select-control metric-status"><span><Activity size={15} /> Quantile · 5 classes</span><span className="status-mini">LIVE</span></div>
+          <p className="control-hint">Household indicators are listed and will unlock when the house-listing table is joined.</p>
+        </>}
       </div>
 
       <div className="panel-bottom">
