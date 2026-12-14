@@ -153,11 +153,16 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .map-tool-stack > span { height: 1px; margin: 3px 3px; background: #31343a; }
 .map-attribution { position: absolute; right: 8px; bottom: 5px; z-index: 2; color: #b7bbb5; text-shadow: 0 1px 3px #000; font-size: 8px; opacity: .75; }
 .facility-filter-list { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+.centrality-toggle { margin-top: 5px; }
+.overlap-button { width: 100%; min-height: 32px; margin-top: 8px; border: 1px solid #3b4931; border-radius: 6px; background: #1b2118; color: #d8eca9; font-size: 9px; cursor: pointer; transition: background .15s, border-color .15s; }
+.overlap-button:hover:not(:disabled), .overlap-button.is-active { border-color: #657749; background: #29351f; }
+.overlap-button:disabled { border-color: #292c2d; background: #141619; color: #5f6665; cursor: not-allowed; }
 .facility-filter-row { min-height: 29px; display: flex; align-items: center; justify-content: space-between; padding: 0 2px; color: #b8bcb8; cursor: pointer; }
 .facility-filter-row > span { display: flex; align-items: center; gap: 8px; }
 .facility-filter-row i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
 .facility-filter-row strong { font-size: 10px; font-weight: 500; }
 .map-data-notice { position: absolute; top: 57px; left: 50%; z-index: 3; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 9px 12px; border: 1px solid #54482d; border-radius: 7px; background: #1c1912ed; color: #e4d2a4; font-size: 9px; box-shadow: 0 6px 20px #0005; }
+.map-overlap-empty { position: absolute; top: 100px; left: 50%; z-index: 3; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 11px; border: 1px solid #3b4742; border-radius: 6px; background: #101714e8; color: #b7c7bd; font-size: 9px; }
 .map-data-notice code { color: #f3e5bd; font: 9px ui-monospace, monospace; }
 .facility-popup .maplibregl-popup-content { min-width: 150px; padding: 11px 13px; border: 1px solid #343a34; border-radius: 7px; background: #111510; color: #e8e9e8; box-shadow: 0 8px 25px #0009; }
 .facility-popup .maplibregl-popup-close-button { color: #a5aca2; }

@@ -29,16 +29,35 @@ const colorExpression: ExpressionSpecification = [
 export function FacilityLayer({
   data,
   dimensions,
+  visible,
+  heatmapVisible,
 }: {
   data: GeoJSON.FeatureCollection;
   dimensions: FacilityDimension[];
+  visible: boolean;
+  heatmapVisible: boolean;
 }) {
-  if (dimensions.length === 0) return null;
+  if (dimensions.length === 0 || (!visible && !heatmapVisible)) return null;
   const filter = ["in", ["get", "dimension"], ["literal", dimensions]] as ExpressionSpecification;
 
   return (
-    <Source id="kolkata-facilities" type="geojson" data={data} cluster clusterRadius={46} clusterMaxZoom={14}>
-      <Layer
+    <>
+      {heatmapVisible && <Source id="kolkata-facility-heatmap" type="geojson" data={data}>
+        <Layer
+        id="facility-centrality-heatmap"
+        type="heatmap"
+        filter={filter}
+        paint={{
+          "heatmap-weight": ["interpolate", ["linear"], ["get", "centrality_weight"], 0, 0.08, 1, 1],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 7, 0.65, 12, 1.5],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 12, 12, 28, 15, 44],
+          "heatmap-opacity": 0.82,
+          "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(18, 26, 20, 0)", 0.2, "#1c544e", 0.45, "#2dd4bf", 0.72, "#c7f36b", 1, "#fff4c2"],
+        }}
+        />
+      </Source>}
+      {visible && <Source id="kolkata-facilities" type="geojson" data={data} cluster clusterRadius={46} clusterMaxZoom={14}>
+        <Layer
         id="facility-clusters"
         type="circle"
         filter={["has", "point_count"] as ExpressionSpecification}
@@ -48,15 +67,15 @@ export function FacilityLayer({
           "circle-stroke-color": "#152019",
           "circle-stroke-width": 2,
         }}
-      />
-      <Layer
+        />
+        <Layer
         id="facility-cluster-count"
         type="symbol"
         filter={["has", "point_count"] as ExpressionSpecification}
         layout={{ "text-field": ["get", "point_count_abbreviated"], "text-size": 11, "text-font": ["Open Sans Bold"] }}
         paint={{ "text-color": "#152019" }}
-      />
-      <Layer
+        />
+        <Layer
         id="facility-points"
         type="circle"
         filter={["all", ["!", ["has", "point_count"]], filter] as ExpressionSpecification}
@@ -66,8 +85,9 @@ export function FacilityLayer({
           "circle-stroke-color": "#111814",
           "circle-stroke-width": 1.25,
         }}
-      />
-    </Source>
+        />
+      </Source>}
+    </>
   );
 }
 

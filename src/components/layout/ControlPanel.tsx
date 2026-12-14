@@ -33,9 +33,20 @@ export function ControlPanel() {
   const setActiveDevelopmentMetric = useMapStore((state) => state.setActiveDevelopmentMetric);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const facilitiesVisible = useMapStore((state) => state.facilitiesVisible);
+  const facilityDataAvailable = useMapStore((state) => state.facilityDataAvailable);
   const setFacilitiesVisible = useMapStore((state) => state.setFacilitiesVisible);
+  const centralityVisible = useMapStore((state) => state.centralityVisible);
+  const setCentralityVisible = useMapStore((state) => state.setCentralityVisible);
+  const overlapVisible = useMapStore((state) => state.overlapVisible);
+  const setOverlapVisible = useMapStore((state) => state.setOverlapVisible);
+  const facilityBufferRadius = useMapStore((state) => state.facilityBufferRadius);
+  const setFacilityBufferRadius = useMapStore((state) => state.setFacilityBufferRadius);
   const facilityFilters = useMapStore((state) => state.facilityFilters);
   const setFacilityFilter = useMapStore((state) => state.setFacilityFilter);
+  const activeFacilityDimension = useMapStore((state) => state.activeFacilityDimension);
+  const setActiveFacilityDimension = useMapStore((state) => state.setActiveFacilityDimension);
+  const facilityMetricMode = useMapStore((state) => state.facilityMetricMode);
+  const setFacilityMetricMode = useMapStore((state) => state.setFacilityMetricMode);
   const [wardSearch, setWardSearch] = useState("");
   const current = workspaceDetails[activeWorkspace];
 
@@ -71,7 +82,7 @@ export function ControlPanel() {
           <input checked={roadLayerVisible} onChange={(event) => setRoadLayerVisible(event.target.checked)} type="checkbox" aria-label="Show road network" />
         </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>}
         {activeWorkspace === "facilities" ? <label className="layer-row">
-          <span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>GeoJSON source required</small></span></span>
+          <span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>{facilityDataAvailable ? "GeoJSON loaded · seven dimensions" : "GeoJSON source required"}</small></span></span>
           <input checked={facilitiesVisible} onChange={(event) => setFacilitiesVisible(event.target.checked)} type="checkbox" aria-label="Show public facilities" />
         </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>Available in Phase 4</small></span></span><span className="coming-pill">SOON</span></div>}
       </div>
@@ -85,6 +96,14 @@ export function ControlPanel() {
           <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
         </div>
         {activeWorkspace === "facilities" ? <>
+          <div className="select-label">QUANTITATIVE MAP</div>
+          <select className="select-control metric-select" aria-label="Select facility dimension for ward map" value={activeFacilityDimension} onChange={(event) => setActiveFacilityDimension(event.target.value as typeof activeFacilityDimension)}>
+            {facilityDimensions.map((dimension) => <option key={dimension} value={dimension}>{dimension[0].toUpperCase() + dimension.slice(1)} facilities</option>)}
+          </select>
+          <select className="select-control metric-select metric-mode-select" aria-label="Select facility map unit" value={facilityMetricMode} onChange={(event) => setFacilityMetricMode(event.target.value as "per_1k" | "density")}>
+            <option value="per_1k">Per 1,000 population</option>
+            <option value="density">Facilities per km²</option>
+          </select>
           <div className="select-label">FACILITY DIMENSIONS</div>
           <div className="facility-filter-list">
             {facilityDimensions.map((dimension) => <label className="facility-filter-row" key={dimension}>
@@ -92,7 +111,19 @@ export function ControlPanel() {
               <input checked={facilityFilters[dimension]} onChange={(event) => setFacilityFilter(dimension, event.target.checked)} type="checkbox" aria-label={`Show ${dimension} facilities`} />
             </label>)}
           </div>
-          <p className="control-hint">Point markers cluster at smaller scales. Facility data and OSM attribution are required before analysis is available.</p>
+          <label className="layer-row centrality-toggle">
+            <span className="layer-label"><span className="layer-symbol facility-symbol"><Activity size={15} /></span><span><strong>Service centrality</strong><small>Density-weighted heatmap</small></span></span>
+            <input checked={centralityVisible} onChange={(event) => setCentralityVisible(event.target.checked)} type="checkbox" aria-label="Show service centrality heatmap" />
+          </label>
+          <div className="select-label label-spaced">SERVICE OVERLAP</div>
+          <select className="select-control metric-select" aria-label="Service buffer radius" value={facilityBufferRadius} onChange={(event) => setFacilityBufferRadius(Number(event.target.value) as 500 | 1000)}>
+            <option value={500}>500 m service buffers</option>
+            <option value={1000}>1 km service buffers</option>
+          </select>
+          <button className={`overlap-button ${overlapVisible ? "is-active" : ""}`} type="button" disabled={!facilityDataAvailable || facilityDimensions.filter((dimension) => facilityFilters[dimension]).length < 2} onClick={() => setOverlapVisible(!overlapVisible)}>
+            {overlapVisible ? "Hide overlap zones" : "Generate overlap zones"}
+          </button>
+          <p className="control-hint">Point markers cluster at smaller scales. Heatmap weights reflect the selected dimension’s facility density by ward.</p>
         </> : activeWorkspace === "development" ? <>
           <div className="select-label">DEVELOPMENT MAP</div>
           <select className="select-control metric-select" aria-label="Select development map metric" value={activeDevelopmentMetric} onChange={(event) => setActiveDevelopmentMetric(event.target.value as "development_index" | "road_density")}>
