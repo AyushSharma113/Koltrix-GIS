@@ -82,7 +82,7 @@ export function ControlPanel() {
           <input checked={roadLayerVisible} onChange={(event) => setRoadLayerVisible(event.target.checked)} type="checkbox" aria-label="Show road network" />
         </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol road-symbol"><Route size={15} /></span><span><strong>Road network</strong><small>Available in Phase 3</small></span></span><span className="coming-pill">SOON</span></div>}
         {activeWorkspace === "facilities" ? <label className="layer-row">
-          <span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>GeoJSON source required</small></span></span>
+          <span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>{facilityDataAvailable ? "GeoJSON loaded · seven dimensions" : "GeoJSON source required"}</small></span></span>
           <input checked={facilitiesVisible} onChange={(event) => setFacilitiesVisible(event.target.checked)} type="checkbox" aria-label="Show public facilities" />
         </label> : <div className="layer-row layer-row-muted"><span className="layer-label"><span className="layer-symbol facility-symbol"><Building2 size={15} /></span><span><strong>Public facilities</strong><small>Available in Phase 4</small></span></span><span className="coming-pill">SOON</span></div>}
       </div>

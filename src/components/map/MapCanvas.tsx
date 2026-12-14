@@ -73,12 +73,18 @@ export function MapCanvas() {
   const facilityMetricsReady = Boolean(facilityFeatures?.features.length);
   const facilityWardFeatures = useMemo(() => {
     if (!facilityFeatures || wardFeatures.length === 0) return wardFeatures;
+    const wardIndexByNumber = new globalThis.Map<number, number>(wardFeatures.map((ward, index) => [Number(ward.properties.ward_no), index]));
     const wardBounds = wardFeatures.map((ward) => bbox(ward as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>));
     const counts = wardFeatures.map(() => Object.fromEntries(facilityDimensions.map((dimension) => [dimension, 0])) as Record<(typeof facilityDimensions)[number], number>);
     facilityFeatures.features.forEach((facility) => {
       const dimension = facility.properties.dimension;
       const dimensionIndex = facilityDimensions.indexOf(dimension as (typeof facilityDimensions)[number]);
       if (dimensionIndex < 0 || facility.geometry.type !== "Point") return;
+      const assignedWardIndex = wardIndexByNumber.get(Number(facility.properties.ward_no));
+      if (assignedWardIndex !== undefined) {
+        counts[assignedWardIndex][facilityDimensions[dimensionIndex]] += 1;
+        return;
+      }
       const [longitude, latitude] = facility.geometry.coordinates;
       for (let index = 0; index < wardFeatures.length; index += 1) {
         const [west, south, east, north] = wardBounds[index];
@@ -104,6 +110,7 @@ export function MapCanvas() {
   }, [facilityFeatures, wardFeatures]);
   const weightedFacilityData = useMemo(() => {
     if (!facilityFeatures || wardFeatures.length === 0) return facilityFeatures;
+    const wardIndexByNumber = new globalThis.Map<number, number>(wardFeatures.map((ward, index) => [Number(ward.properties.ward_no), index]));
     const densityMax = Object.fromEntries(facilityDimensions.map((dimension) => {
       const key = facilityMetricKeys[dimension].density;
       return [dimension, Math.max(0, ...facilityWardFeatures.map((ward) => Number(ward.properties[key]) || 0))];
@@ -114,6 +121,12 @@ export function MapCanvas() {
       features: facilityFeatures.features.map((facility) => {
         const dimension = facility.properties.dimension as (typeof facilityDimensions)[number];
         if (!facilityDimensions.includes(dimension) || facility.geometry.type !== "Point") return facility;
+        const assignedWardIndex = wardIndexByNumber.get(Number(facility.properties.ward_no));
+        if (assignedWardIndex !== undefined) {
+          const density = Number(facilityWardFeatures[assignedWardIndex].properties[facilityMetricKeys[dimension].density]) || 0;
+          const centralityWeight = densityMax[dimension] > 0 ? density / densityMax[dimension] : 0;
+          return { ...facility, properties: { ...facility.properties, centrality_weight: centralityWeight } };
+        }
         const [longitude, latitude] = facility.geometry.coordinates;
         let centralityWeight = 0;
         for (let index = 0; index < wardFeatures.length; index += 1) {
@@ -292,7 +305,7 @@ export function MapCanvas() {
         <button type="button" aria-label="Center on Kolkata" onClick={() => mapRef.current?.flyTo({ center: [88.3639, 22.5726], zoom: 10.7, duration: 600 })}><LocateFixed size={15} /></button>
         <button type="button" aria-label="Toggle full screen" onClick={() => { const element = mapRef.current?.getContainer(); if (element?.requestFullscreen) void element.requestFullscreen(); }}><Maximize2 size={14} /></button>
       </div>
-      <div className="map-attribution">© OpenStreetMap contributors · © CARTO</div>
+      <div className="map-attribution">{activeWorkspace === "facilities" ? "© OpenStreetMap contributors · Overture Maps Foundation · © CARTO" : "© OpenStreetMap contributors · © CARTO"}</div>
       {activeWorkspace === "facilities" && facilityStatus === "missing" && <div className="map-data-notice">Facility GeoJSON is not available yet. Add <code>kolkata_facilities.geojson</code> to <code>public/data/</code> to enable the point layer.</div>}
       {activeWorkspace === "facilities" && overlapVisible && facilityFeatures && overlapZones?.features.length === 0 && <div className="map-overlap-empty">No overlap zones found for the selected dimensions at {facilityBufferRadius === 500 ? "500 m" : "1 km"}.</div>}
     </section>
