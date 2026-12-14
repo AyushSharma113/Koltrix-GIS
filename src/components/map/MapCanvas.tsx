@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getVersion, setWorkerUrl } from "maplibre-gl";
 import Map, { Popup, type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
-import { bbox } from "@turf/turf";
+import { bbox, booleanPointInPolygon } from "@turf/turf";
 import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
 import { WardLayer, wardColors } from "@/components/map/WardLayer";
 import { RoadLayer } from "@/components/map/RoadLayer";
@@ -24,6 +24,20 @@ type WardCollection = { type: "FeatureCollection"; features: WardFeature[] };
 type FacilityProperties = { id?: string | number; name?: string; dimension?: string; sub_type?: string; ward_no?: number; cluster_id?: number; cluster?: boolean };
 type FacilityCollection = GeoJSON.FeatureCollection<GeoJSON.Point, FacilityProperties>;
 
+const facilityMetricKeys = {
+  education: { per_1k: "edu_per_1k", density: "edu_den" },
+  health: { per_1k: "health_per_1k", density: "health_den" },
+  economic: { per_1k: "econ_per_1k", density: "econ_den" },
+  security: { per_1k: "sec_per_1k", density: "sec_den" },
+  religious: { per_1k: "rel_per_1k", density: "rel_den" },
+  leisure: { per_1k: "leis_per_1k", density: "leis_den" },
+  social: { per_1k: "soc_per_1k", density: "soc_den" },
+} as const;
+const facilityDimensionLabels = {
+  education: "Education", health: "Health", economic: "Economic", security: "Security",
+  religious: "Religious", leisure: "Leisure", social: "Social",
+} as const;
+
 export function MapCanvas() {
   const mapRef = useRef<MapRef>(null);
   const [hovered, setHovered] = useState<WardProperties | null>(null);
@@ -40,6 +54,8 @@ export function MapCanvas() {
   const roadLayerVisible = useMapStore((state) => state.roadLayerVisible);
   const facilitiesVisible = useMapStore((state) => state.facilitiesVisible);
   const facilityFilters = useMapStore((state) => state.facilityFilters);
+  const activeFacilityDimension = useMapStore((state) => state.activeFacilityDimension);
+  const facilityMetricMode = useMapStore((state) => state.facilityMetricMode);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
   const [facilityFeatures, setFacilityFeatures] = useState<FacilityCollection | null>(null);
   const [facilityStatus, setFacilityStatus] = useState<"loading" | "ready" | "missing">("loading");
@@ -48,12 +64,53 @@ export function MapCanvas() {
   const isDevelopment = activeWorkspace === "development";
   const isRoadDensity = isDevelopment && activeDevelopmentMetric === "road_density";
   const developmentFeatures = useMemo(() => addDevelopmentIndex(wardFeatures, developmentWeights), [wardFeatures, developmentWeights]);
-  const displayFeatures = isDevelopment && !isRoadDensity ? developmentFeatures : wardFeatures;
+  const facilityMetricsReady = Boolean(facilityFeatures?.features.length);
+  const facilityWardFeatures = useMemo(() => {
+    if (!facilityFeatures || wardFeatures.length === 0) return wardFeatures;
+    const wardBounds = wardFeatures.map((ward) => bbox(ward as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>));
+    const counts = wardFeatures.map(() => Object.fromEntries(facilityDimensions.map((dimension) => [dimension, 0])) as Record<(typeof facilityDimensions)[number], number>);
+    facilityFeatures.features.forEach((facility) => {
+      const dimension = facility.properties.dimension;
+      const dimensionIndex = facilityDimensions.indexOf(dimension as (typeof facilityDimensions)[number]);
+      if (dimensionIndex < 0 || facility.geometry.type !== "Point") return;
+      const [longitude, latitude] = facility.geometry.coordinates;
+      for (let index = 0; index < wardFeatures.length; index += 1) {
+        const [west, south, east, north] = wardBounds[index];
+        if (longitude < west || longitude > east || latitude < south || latitude > north) continue;
+        if (booleanPointInPolygon(facility as GeoJSON.Feature<GeoJSON.Point>, wardFeatures[index] as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>)) {
+          counts[index][facilityDimensions[dimensionIndex]] += 1;
+          break;
+        }
+      }
+    });
+    return wardFeatures.map((ward, index) => {
+      const properties = { ...ward.properties };
+      facilityDimensions.forEach((dimension) => {
+        const count = counts[index][dimension];
+        const areaSqKm = Number(properties.area_sqkm) || 0;
+        const population = Number(properties.tot_pop_11) || 0;
+        const keys = facilityMetricKeys[dimension];
+        properties[keys.per_1k] = population > 0 ? count / population * 1000 : 0;
+        properties[keys.density] = areaSqKm > 0 ? count / areaSqKm : 0;
+      });
+      return { ...ward, properties };
+    });
+  }, [facilityFeatures, wardFeatures]);
+  const displayFeatures = activeWorkspace === "facilities"
+    ? facilityWardFeatures
+    : isDevelopment && !isRoadDensity ? developmentFeatures : wardFeatures;
   const wardData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: "FeatureCollection",
     features: displayFeatures as GeoJSON.Feature[],
   }), [displayFeatures]);
-  const mapMetricKey = isDevelopment ? isRoadDensity ? roadDensityMetric.key : developmentIndexMetric.key : metric.available ? metric.key : null;
+  const facilityMetricKey = facilityMetricKeys[activeFacilityDimension][facilityMetricMode];
+  const mapMetricKey = activeWorkspace === "facilities"
+    ? facilityMetricsReady ? facilityMetricKey : null
+    : isDevelopment ? isRoadDensity ? roadDensityMetric.key : developmentIndexMetric.key : metric.available ? metric.key : null;
+  const facilityMetric = {
+    label: `${facilityDimensionLabels[activeFacilityDimension]} facilities · ${facilityMetricMode === "per_1k" ? "per 1,000 people" : "density"}`,
+    unit: facilityMetricMode === "per_1k" ? "facilities / 1,000 people" : "facilities / km²",
+  };
   const breaks = mapMetricKey ? quantileBreaks(metricValues(displayFeatures, mapMetricKey)) : [];
   const visibleDimensions = facilityDimensions.filter((dimension) => facilityFilters[dimension]);
 
@@ -179,8 +236,8 @@ export function MapCanvas() {
       </Map>
 
       <div className="map-top-chip"><span className="live-indicator" />KOLKATA DISTRICT <span className="chip-divider" /> 141 WARDS</div>
-      {mapMetricKey && breaks.length > 0 && <div className="map-legend"><strong>{isDevelopment ? isRoadDensity ? roadDensityMetric.label : developmentIndexMetric.label : metric.label}</strong><small>{isDevelopment ? isRoadDensity ? roadDensityMetric.unit : "relative score · 0–100" : metric.unit}</small><div>{wardColors.slice(0, breaks.length + 1).map((color, index) => {
-        const formatBreak = (value: number) => isDevelopment ? isRoadDensity ? formatMetricValue(value, roadDensityMetric) : formatMetricValue(value, developmentIndexMetric) : formatMetricValue(value, metric);
+      {mapMetricKey && breaks.length > 0 && <div className="map-legend"><strong>{activeWorkspace === "facilities" ? facilityMetric.label : isDevelopment ? isRoadDensity ? roadDensityMetric.label : developmentIndexMetric.label : metric.label}</strong><small>{activeWorkspace === "facilities" ? facilityMetric.unit : isDevelopment ? isRoadDensity ? roadDensityMetric.unit : "relative score · 0–100" : metric.unit}</small><div>{wardColors.slice(0, breaks.length + 1).map((color, index) => {
+        const formatBreak = (value: number) => activeWorkspace === "facilities" ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : isDevelopment ? isRoadDensity ? formatMetricValue(value, roadDensityMetric) : formatMetricValue(value, developmentIndexMetric) : formatMetricValue(value, metric);
         return <span className="legend-row" key={color}><i style={{ background: color }} /><small>{index === 0 ? `≤ ${formatBreak(breaks[0])}` : index === breaks.length ? `> ${formatBreak(breaks[index - 1])}` : `${formatBreak(breaks[index - 1])} – ${formatBreak(breaks[index])}`}</small></span>;
       })}</div><em>QUANTILE · {wardFeatures.length} WARDS</em>{isDevelopment && !isRoadDensity && <p className="legend-method">{developmentIndexDescription}</p>}</div>}
       {hovered && <div className="ward-tooltip"><span>WARD {hovered.ward_no}</span><strong>{hovered.ward_name?.replace("Kolkata (M Corp.) ", "") ?? "Kolkata Municipal Corporation"}</strong><small>Click to inspect ward</small></div>}

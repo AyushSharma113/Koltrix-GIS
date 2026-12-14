@@ -36,6 +36,10 @@ export function ControlPanel() {
   const setFacilitiesVisible = useMapStore((state) => state.setFacilitiesVisible);
   const facilityFilters = useMapStore((state) => state.facilityFilters);
   const setFacilityFilter = useMapStore((state) => state.setFacilityFilter);
+  const activeFacilityDimension = useMapStore((state) => state.activeFacilityDimension);
+  const setActiveFacilityDimension = useMapStore((state) => state.setActiveFacilityDimension);
+  const facilityMetricMode = useMapStore((state) => state.facilityMetricMode);
+  const setFacilityMetricMode = useMapStore((state) => state.setFacilityMetricMode);
   const [wardSearch, setWardSearch] = useState("");
   const current = workspaceDetails[activeWorkspace];
 
@@ -85,6 +89,14 @@ export function ControlPanel() {
           <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
         </div>
         {activeWorkspace === "facilities" ? <>
+          <div className="select-label">QUANTITATIVE MAP</div>
+          <select className="select-control metric-select" aria-label="Select facility dimension for ward map" value={activeFacilityDimension} onChange={(event) => setActiveFacilityDimension(event.target.value as typeof activeFacilityDimension)}>
+            {facilityDimensions.map((dimension) => <option key={dimension} value={dimension}>{dimension[0].toUpperCase() + dimension.slice(1)} facilities</option>)}
+          </select>
+          <select className="select-control metric-select metric-mode-select" aria-label="Select facility map unit" value={facilityMetricMode} onChange={(event) => setFacilityMetricMode(event.target.value as "per_1k" | "density")}>
+            <option value="per_1k">Per 1,000 population</option>
+            <option value="density">Facilities per km²</option>
+          </select>
           <div className="select-label">FACILITY DIMENSIONS</div>
           <div className="facility-filter-list">
             {facilityDimensions.map((dimension) => <label className="facility-filter-row" key={dimension}>

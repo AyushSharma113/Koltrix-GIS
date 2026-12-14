@@ -7,6 +7,7 @@ export type DevelopmentMetricId = "development_index" | "road_density";
 export const facilityDimensions = ["education", "health", "economic", "security", "religious", "leisure", "social"] as const;
 export type FacilityDimension = typeof facilityDimensions[number];
 export type FacilityFilters = Record<FacilityDimension, boolean>;
+export type FacilityMetricMode = "per_1k" | "density";
 
 type MapState = {
   activeWorkspace: WorkspaceId;
@@ -16,6 +17,8 @@ type MapState = {
   roadLayerVisible: boolean;
   facilitiesVisible: boolean;
   facilityFilters: FacilityFilters;
+  activeFacilityDimension: FacilityDimension;
+  facilityMetricMode: FacilityMetricMode;
   rasterAvailable: boolean;
   rasterVisible: boolean;
   rasterOpacity: number;
@@ -30,6 +33,8 @@ type MapState = {
   setRoadLayerVisible: (visible: boolean) => void;
   setFacilitiesVisible: (visible: boolean) => void;
   setFacilityFilter: (dimension: FacilityDimension, visible: boolean) => void;
+  setActiveFacilityDimension: (dimension: FacilityDimension) => void;
+  setFacilityMetricMode: (mode: FacilityMetricMode) => void;
   setRasterAvailable: (available: boolean) => void;
   setRasterVisible: (visible: boolean) => void;
   setRasterOpacity: (opacity: number) => void;
@@ -47,6 +52,8 @@ export const useMapStore = create<MapState>((set) => ({
   roadLayerVisible: true,
   facilitiesVisible: true,
   facilityFilters: { education: true, health: true, economic: true, security: true, religious: true, leisure: true, social: true },
+  activeFacilityDimension: "education",
+  facilityMetricMode: "per_1k",
   rasterAvailable: false,
   rasterVisible: false,
   rasterOpacity: 0.55,
@@ -63,6 +70,8 @@ export const useMapStore = create<MapState>((set) => ({
   setFacilityFilter: (dimension, visible) => set((state) => ({
     facilityFilters: { ...state.facilityFilters, [dimension]: visible },
   })),
+  setActiveFacilityDimension: (activeFacilityDimension) => set({ activeFacilityDimension }),
+  setFacilityMetricMode: (facilityMetricMode) => set({ facilityMetricMode }),
   setRasterAvailable: (rasterAvailable) => set({ rasterAvailable }),
   setRasterVisible: (rasterVisible) => set({ rasterVisible }),
   setRasterOpacity: (rasterOpacity) => set({ rasterOpacity }),
