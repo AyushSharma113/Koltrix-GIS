@@ -5,7 +5,7 @@ export type MetricDefinition = {
   label: string;
   group: MetricGroupId;
   groupLabel: string;
-  unit: "people/km²" | "per 1,000 people" | "%" | "ratio";
+  unit: "people/km²" | "per 1,000 people" | "%" | "ratio" | "km/km²" | "km" | "index points";
   available: boolean;
   decimals: number;
 };
@@ -51,15 +51,42 @@ export const metrics: MetricDefinition[] = [
 
 export const defaultMetricKey = "pop_den_11";
 
+export const developmentIndexMetric = {
+  key: "dev_index",
+  label: "Development index",
+  unit: "index points",
+  available: true,
+  decimals: 0,
+} as const;
+
+export const roadDensityMetric = {
+  key: "road_den",
+  label: "Road density",
+  unit: "km/km²",
+  available: true,
+  decimals: 2,
+} as const;
+
+export const roadLengthMetric = {
+  key: "road_len_km",
+  label: "Road length",
+  unit: "km",
+  available: true,
+  decimals: 2,
+} as const;
+
 export function getMetric(key: string) {
   return metrics.find((metric) => metric.key === key) ?? metrics[0];
 }
 
-export function formatMetricValue(value: number | null | undefined, metric: MetricDefinition) {
+export function formatMetricValue(value: number | null | undefined, metric: Pick<MetricDefinition, "unit" | "decimals">) {
   if (value === null || value === undefined || !Number.isFinite(value)) return "No data";
   const formatted = new Intl.NumberFormat("en-IN", { maximumFractionDigits: metric.decimals }).format(value);
   if (metric.unit === "%") return `${formatted}%`;
   if (metric.unit === "people/km²") return `${formatted} / km²`;
   if (metric.unit === "per 1,000 people") return `${formatted} / 1,000`;
+  if (metric.unit === "km/km²") return `${formatted} km/km²`;
+  if (metric.unit === "km") return `${formatted} km`;
+  if (metric.unit === "index points") return `${formatted} / 100`;
   return formatted;
 }

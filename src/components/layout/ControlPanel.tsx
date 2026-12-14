@@ -27,6 +27,8 @@ export function ControlPanel() {
   const setActiveMetric = useMapStore((state) => state.setActiveMetric);
   const developmentWeights = useMapStore((state) => state.developmentWeights);
   const setDevelopmentWeight = useMapStore((state) => state.setDevelopmentWeight);
+  const activeDevelopmentMetric = useMapStore((state) => state.activeDevelopmentMetric);
+  const setActiveDevelopmentMetric = useMapStore((state) => state.setActiveDevelopmentMetric);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const [wardSearch, setWardSearch] = useState("");
   const current = workspaceDetails[activeWorkspace];
@@ -74,12 +76,19 @@ export function ControlPanel() {
           <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
         </div>
         {activeWorkspace === "development" ? <>
-          <div className="select-label">DEVELOPMENT INDEX</div>
-          <div className="select-control metric-status"><span><Activity size={15} /> Census proxy · 0–100</span><span className="status-mini">LIVE</span></div>
-          <label className="weight-slider"><span><strong>Education</strong><b>{developmentWeights.education}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.education} onChange={(event) => setDevelopmentWeight("education", Number(event.target.value))} aria-label="Education weight" /></label>
-          <label className="weight-slider"><span><strong>Employment</strong><b>{developmentWeights.employment}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.employment} onChange={(event) => setDevelopmentWeight("employment", Number(event.target.value))} aria-label="Employment weight" /></label>
-          <p className="weight-hint">Scores update immediately. The two weights are normalized to their combined total.</p>
-          <p className="control-hint">Uses literacy and worker-share indicators. Housing, amenities, and road access are excluded until source metrics are available.</p>
+          <div className="select-label">DEVELOPMENT MAP</div>
+          <select className="select-control metric-select" aria-label="Select development map metric" value={activeDevelopmentMetric} onChange={(event) => setActiveDevelopmentMetric(event.target.value as "development_index" | "road_density")}>
+            <option value="development_index">Development index</option>
+            <option value="road_density">Road density · km/km²</option>
+          </select>
+          {activeDevelopmentMetric === "development_index" ? <>
+            <div className="select-control metric-status development-status"><span><Activity size={15} /> Census + roads · 0–100</span><span className="status-mini">LIVE</span></div>
+            <label className="weight-slider"><span><strong>Education</strong><b>{developmentWeights.education}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.education} onChange={(event) => setDevelopmentWeight("education", Number(event.target.value))} aria-label="Education weight" /></label>
+            <label className="weight-slider"><span><strong>Employment</strong><b>{developmentWeights.employment}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.employment} onChange={(event) => setDevelopmentWeight("employment", Number(event.target.value))} aria-label="Employment weight" /></label>
+            <label className="weight-slider"><span><strong>Connectivity</strong><b>{developmentWeights.connectivity}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.connectivity} onChange={(event) => setDevelopmentWeight("connectivity", Number(event.target.value))} aria-label="Connectivity weight" /></label>
+            <p className="weight-hint">Scores update immediately. Weights normalize to their total; all-zero weights give a neutral score of 50.</p>
+            <p className="control-hint">Uses literacy, worker-share, and road-density indicators. Housing and amenity metrics remain unavailable without their source data.</p>
+          </> : <p className="control-hint">Road density is total road length divided by each ward’s area. Road statistics are also shown in the ward inspector.</p>}
         </> : <>
           <div className="select-label">INDICATOR GROUP</div>
           <select className="select-control metric-select" aria-label="Select ward indicator" value={activeMetric} onChange={(event) => setActiveMetric(event.target.value)}>

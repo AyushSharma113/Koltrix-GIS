@@ -106,6 +106,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .select-control > span { display: inline-flex; align-items: center; gap: 8px; }
 .select-control svg { color: #858a91; }
 .select-control:disabled { opacity: .65; }
+.development-status { margin-top: 10px; }
 .label-spaced { margin-top: 14px; }
 .control-hint { margin: 11px 1px 2px; color: #737982; font-size: 9px; line-height: 1.55; }
 .ward-search-control { display: flex; align-items: center; gap: 7px; height: 35px; padding: 0 7px 0 9px; border: 1px solid #282b31; border-radius: 6px; background: #15171c; color: #81878f; }
