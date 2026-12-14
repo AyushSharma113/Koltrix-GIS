@@ -1,6 +1,8 @@
 import { create } from "zustand";
 
 export type WorkspaceId = "demographics" | "development" | "facilities" | "routing";
+export type DevelopmentWeightKey = "education" | "employment";
+export type DevelopmentWeights = Record<DevelopmentWeightKey, number>;
 
 type MapState = {
   activeWorkspace: WorkspaceId;
@@ -11,6 +13,7 @@ type MapState = {
   rasterVisible: boolean;
   rasterOpacity: number;
   activeMetric: string;
+  developmentWeights: DevelopmentWeights;
   flyToWard: number | null;
   setWorkspace: (workspace: WorkspaceId) => void;
   setSelectedWard: (ward: number | null) => void;
@@ -20,6 +23,7 @@ type MapState = {
   setRasterVisible: (visible: boolean) => void;
   setRasterOpacity: (opacity: number) => void;
   setActiveMetric: (metric: string) => void;
+  setDevelopmentWeight: (key: DevelopmentWeightKey, weight: number) => void;
   setFlyToWard: (ward: number | null) => void;
 };
 
@@ -32,6 +36,7 @@ export const useMapStore = create<MapState>((set) => ({
   rasterVisible: false,
   rasterOpacity: 0.55,
   activeMetric: "pop_den_11",
+  developmentWeights: { education: 50, employment: 50 },
   flyToWard: null,
   setWorkspace: (activeWorkspace) => set({ activeWorkspace }),
   setSelectedWard: (selectedWard) => set({ selectedWard }),
@@ -41,5 +46,8 @@ export const useMapStore = create<MapState>((set) => ({
   setRasterVisible: (rasterVisible) => set({ rasterVisible }),
   setRasterOpacity: (rasterOpacity) => set({ rasterOpacity }),
   setActiveMetric: (activeMetric) => set({ activeMetric }),
+  setDevelopmentWeight: (key, weight) => set((state) => ({
+    developmentWeights: { ...state.developmentWeights, [key]: weight },
+  })),
   setFlyToWard: (flyToWard) => set({ flyToWard }),
 }));

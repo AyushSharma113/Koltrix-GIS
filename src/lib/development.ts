@@ -1,5 +1,6 @@
 type WardProperties = Record<string, unknown>;
 type WardFeature = { type: "Feature"; properties: WardProperties; [key: string]: unknown };
+type DevelopmentWeights = { education: number; employment: number };
 
 const developmentIndicators = [
   "lit_pct_11",
@@ -22,7 +23,7 @@ function minMaxScores(features: WardFeature[], key: string) {
   });
 }
 
-export function addDevelopmentIndex(features: WardFeature[]) {
+export function addDevelopmentIndex(features: WardFeature[], weights: DevelopmentWeights) {
   if (features.length === 0) return [];
 
   const scoresByIndicator = Object.fromEntries(
@@ -38,10 +39,13 @@ export function addDevelopmentIndex(features: WardFeature[]) {
 
     const educationScore = (education[0]! + education[1]!) / 2;
     const employmentScore = (employment[0]! + (100 - employment[1]!)) / 2;
-    const devIndex = Math.round((educationScore + employmentScore) / 2);
+    const totalWeight = weights.education + weights.employment;
+    const devIndex = totalWeight === 0
+      ? 50
+      : Math.round((educationScore * weights.education + employmentScore * weights.employment) / totalWeight);
     return { ...feature, properties: { ...feature.properties, dev_index: devIndex } };
   });
 }
 
 export const developmentIndexDescription =
-  "Equal-weight index of normalized literacy, female literacy, main-worker share, and inverse marginal-worker share. It uses only available 2011 Census attributes; housing, assets, amenities, and road access are not included yet.";
+  "Relative 0–100 score from normalized 2011 literacy, female literacy, main-worker share, and inverse marginal-worker share. Education and employment weights are adjustable; unavailable housing, amenities, and road-access metrics are excluded.";

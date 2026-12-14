@@ -23,6 +23,8 @@ export function ControlPanel() {
   const setRasterOpacity = useMapStore((state) => state.setRasterOpacity);
   const activeMetric = useMapStore((state) => state.activeMetric);
   const setActiveMetric = useMapStore((state) => state.setActiveMetric);
+  const developmentWeights = useMapStore((state) => state.developmentWeights);
+  const setDevelopmentWeight = useMapStore((state) => state.setDevelopmentWeight);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
   const [wardSearch, setWardSearch] = useState("");
   const current = workspaceDetails[activeWorkspace];
@@ -69,7 +71,10 @@ export function ControlPanel() {
         {activeWorkspace === "development" ? <>
           <div className="select-label">DEVELOPMENT INDEX</div>
           <div className="select-control metric-status"><span><Activity size={15} /> Census proxy · 0–100</span><span className="status-mini">LIVE</span></div>
-          <p className="control-hint">Equal-weight literacy and worker-share indicators. Housing, amenities, and road access are not included until their source metrics are available.</p>
+          <label className="weight-slider"><span><strong>Education</strong><b>{developmentWeights.education}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.education} onChange={(event) => setDevelopmentWeight("education", Number(event.target.value))} aria-label="Education weight" /></label>
+          <label className="weight-slider"><span><strong>Employment</strong><b>{developmentWeights.employment}%</b></span><input type="range" min="0" max="100" step="5" value={developmentWeights.employment} onChange={(event) => setDevelopmentWeight("employment", Number(event.target.value))} aria-label="Employment weight" /></label>
+          <p className="weight-hint">Scores update immediately. The two weights are normalized to their combined total.</p>
+          <p className="control-hint">Uses literacy and worker-share indicators. Housing, amenities, and road access are excluded until source metrics are available.</p>
         </> : <>
           <div className="select-label">INDICATOR GROUP</div>
           <select className="select-control metric-select" aria-label="Select ward indicator" value={activeMetric} onChange={(event) => setActiveMetric(event.target.value)}>

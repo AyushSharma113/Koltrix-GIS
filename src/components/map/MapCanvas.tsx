@@ -27,6 +27,7 @@ export function MapCanvas() {
   const setHoveredWard = useMapStore((state) => state.setHoveredWard);
   const setSelectedWard = useMapStore((state) => state.setSelectedWard);
   const activeWorkspace = useMapStore((state) => state.activeWorkspace);
+  const developmentWeights = useMapStore((state) => state.developmentWeights);
   const activeMetric = useMapStore((state) => state.activeMetric);
   const flyToWard = useMapStore((state) => state.flyToWard);
   const setFlyToWard = useMapStore((state) => state.setFlyToWard);
@@ -34,7 +35,7 @@ export function MapCanvas() {
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
   const metric = getMetric(activeMetric);
   const isDevelopment = activeWorkspace === "development";
-  const developmentFeatures = useMemo(() => addDevelopmentIndex(wardFeatures), [wardFeatures]);
+  const developmentFeatures = useMemo(() => addDevelopmentIndex(wardFeatures, developmentWeights), [wardFeatures, developmentWeights]);
   const displayFeatures = isDevelopment ? developmentFeatures : wardFeatures;
   const wardData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: "FeatureCollection",
