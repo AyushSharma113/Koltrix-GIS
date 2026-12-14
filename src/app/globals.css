@@ -130,7 +130,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 
 .map-column { min-height: 0; position: relative; display: flex; flex-direction: column; gap: 8px; }
 .map-frame { min-height: 0; flex: 1; position: relative; overflow: hidden; border: 1px solid #282a2f; border-radius: 11px; background: #13161a; }
-.map-frame .maplibregl-map { position: absolute; inset: 0; }
+.map-frame .maplibregl-map { position: absolute !important; inset: 0; width: auto !important; height: auto !important; }
 .map-frame .maplibregl-ctrl-bottom-right { right: 10px; bottom: 122px; }
 .map-frame .maplibregl-ctrl-group { overflow: hidden; border: 1px solid #3a3d42; border-radius: 7px; background: #111318e8; box-shadow: 0 5px 15px #0005; }
 .map-frame .maplibregl-ctrl button { filter: invert(.8); }
@@ -274,6 +274,21 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .routing-destination-chip > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .routing-destination-chip strong { overflow: hidden; color: #e0e5dc; font-size: 9px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .routing-destination-chip small { color: #8b9589; font-size: 8px; }
+.routing-summary-card { position: absolute; left: 15px; bottom: 35px; z-index: 3; width: 226px; padding: 11px 12px; border: 1px solid #343a35; border-radius: 8px; background: #111510ef; box-shadow: 0 7px 22px #0006; }
+.routing-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #aeb8a6; font: 8px ui-monospace, monospace; letter-spacing: .08em; }
+.routing-summary-heading > span:first-child { display: flex; align-items: center; gap: 6px; }
+.routing-summary-heading svg { color: #c7f36b; }
+.routing-summary-status { color: #b7e663; font-size: 7px; }
+.routing-summary-status.loading { color: #e3c779; }
+.routing-summary-status.error { color: #ff9d8f; }
+.routing-summary-card p { margin: 12px 0 2px; color: #afb5ad; font-size: 9px; line-height: 1.5; }
+.routing-summary-card .routing-summary-error { color: #e6afa6; }
+.routing-summary-metrics { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.routing-summary-metrics > div { display: flex; flex-direction: column; gap: 4px; }
+.routing-summary-metrics strong { color: #e9eee3; font-size: 19px; font-weight: 550; letter-spacing: -.03em; }
+.routing-summary-metrics strong small { color: #a9b19f; font-size: 10px; font-weight: 450; }
+.routing-summary-metrics span { color: #7f897b; font: 7px ui-monospace, monospace; letter-spacing: .08em; }
+.routing-summary-metrics > i { height: 27px; width: 1px; background: #343a35; }
 
 @media (max-width: 1180px) {
   .workspace-grid { grid-template-columns: 225px minmax(380px, 1fr); }
