@@ -9,6 +9,8 @@ export type FacilityDimension = typeof facilityDimensions[number];
 export type FacilityFilters = Record<FacilityDimension, boolean>;
 export type FacilityMetricMode = "per_1k" | "density";
 export type FacilityBufferRadius = 500 | 1000;
+export type RoutingProfile = "driving-car" | "foot-walking";
+export type RouteCoordinate = [longitude: number, latitude: number];
 
 type MapState = {
   activeWorkspace: WorkspaceId;
@@ -23,6 +25,9 @@ type MapState = {
   facilityBufferRadius: FacilityBufferRadius;
   facilityFilters: FacilityFilters;
   activeFacilityDimension: FacilityDimension;
+  routingOrigin: RouteCoordinate | null;
+  routingDimension: FacilityDimension;
+  routingProfile: RoutingProfile;
   facilityMetricMode: FacilityMetricMode;
   rasterAvailable: boolean;
   rasterVisible: boolean;
@@ -43,6 +48,9 @@ type MapState = {
   setFacilityBufferRadius: (radius: FacilityBufferRadius) => void;
   setFacilityFilter: (dimension: FacilityDimension, visible: boolean) => void;
   setActiveFacilityDimension: (dimension: FacilityDimension) => void;
+  setRoutingOrigin: (origin: RouteCoordinate | null) => void;
+  setRoutingDimension: (dimension: FacilityDimension) => void;
+  setRoutingProfile: (profile: RoutingProfile) => void;
   setFacilityMetricMode: (mode: FacilityMetricMode) => void;
   setRasterAvailable: (available: boolean) => void;
   setRasterVisible: (visible: boolean) => void;
@@ -66,6 +74,9 @@ export const useMapStore = create<MapState>((set) => ({
   facilityBufferRadius: 500,
   facilityFilters: { education: true, health: true, economic: true, security: true, religious: true, leisure: true, social: true },
   activeFacilityDimension: "education",
+  routingOrigin: null,
+  routingDimension: "health",
+  routingProfile: "driving-car",
   facilityMetricMode: "per_1k",
   rasterAvailable: false,
   rasterVisible: false,
@@ -88,6 +99,9 @@ export const useMapStore = create<MapState>((set) => ({
     facilityFilters: { ...state.facilityFilters, [dimension]: visible },
   })),
   setActiveFacilityDimension: (activeFacilityDimension) => set({ activeFacilityDimension }),
+  setRoutingOrigin: (routingOrigin) => set({ routingOrigin }),
+  setRoutingDimension: (routingDimension) => set({ routingDimension }),
+  setRoutingProfile: (routingProfile) => set({ routingProfile }),
   setFacilityMetricMode: (facilityMetricMode) => set({ facilityMetricMode }),
   setRasterAvailable: (rasterAvailable) => set({ rasterAvailable }),
   setRasterVisible: (rasterVisible) => set({ rasterVisible }),

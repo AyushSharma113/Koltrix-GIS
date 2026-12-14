@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getVersion, setWorkerUrl } from "maplibre-gl";
-import Map, { Popup, type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
-import { bbox, booleanPointInPolygon } from "@turf/turf";
+import Map, { Marker, Popup, type MapLayerMouseEvent, type MapRef, ScaleControl } from "react-map-gl/maplibre";
+import { bbox, booleanPointInPolygon, centroid, nearestPoint, point } from "@turf/turf";
 import { LocateFixed, Maximize2, Plus, Minus } from "lucide-react";
 import { WardLayer, wardColors } from "@/components/map/WardLayer";
 import { RoadLayer } from "@/components/map/RoadLayer";
@@ -62,6 +62,9 @@ export function MapCanvas() {
   const facilityMetricMode = useMapStore((state) => state.facilityMetricMode);
   const overlapVisible = useMapStore((state) => state.overlapVisible);
   const facilityBufferRadius = useMapStore((state) => state.facilityBufferRadius);
+  const routingOrigin = useMapStore((state) => state.routingOrigin);
+  const setRoutingOrigin = useMapStore((state) => state.setRoutingOrigin);
+  const routingDimension = useMapStore((state) => state.routingDimension);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
   const [facilityFeatures, setFacilityFeatures] = useState<FacilityCollection | null>(null);
   const [facilityStatus, setFacilityStatus] = useState<"loading" | "ready" | "missing">("loading");
@@ -167,6 +170,15 @@ export function MapCanvas() {
       return null;
     }
   }, [facilityBufferRadius, facilityFeatures, overlapVisible, visibleDimensions]);
+  const nearestFacility = useMemo(() => {
+    if (!routingOrigin || !facilityFeatures) return null;
+    const candidates = facilityFeatures.features.filter((feature) => feature.geometry.type === "Point" && feature.properties.dimension === routingDimension);
+    if (candidates.length === 0) return null;
+    return nearestPoint(point(routingOrigin), {
+      type: "FeatureCollection",
+      features: candidates as GeoJSON.Feature<GeoJSON.Point, FacilityProperties>[],
+    }) as GeoJSON.Feature<GeoJSON.Point, FacilityProperties>;
+  }, [facilityFeatures, routingDimension, routingOrigin]);
 
   useEffect(() => {
     let cancelled = false;
@@ -242,6 +254,20 @@ export function MapCanvas() {
   }, [setHoveredWard]);
 
   const onClick = useCallback((event: MapLayerMouseEvent) => {
+    if (activeWorkspace === "routing") {
+      const ward = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
+      if (ward?.ward_no) {
+        const selected = wardFeatures.find((feature) => Number(feature.properties.ward_no) === Number(ward.ward_no));
+        if (selected) {
+          const center = centroid(selected as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>);
+          setRoutingOrigin(center.geometry.coordinates as [number, number]);
+          setSelectedWard(Number(ward.ward_no));
+          return;
+        }
+      }
+      setRoutingOrigin(event.lngLat.toArray() as [number, number]);
+      return;
+    }
     const facility = event.features?.find((feature) => feature.layer.id === "facility-points" || feature.layer.id === "facility-clusters");
     if (facility) {
       const properties = facility.properties as FacilityProperties;
@@ -256,7 +282,7 @@ export function MapCanvas() {
     setSelectedFacility(null);
     const ward = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
     if (ward?.ward_no) setSelectedWard(ward.ward_no);
-  }, [setSelectedWard]);
+  }, [activeWorkspace, setRoutingOrigin, setSelectedWard, wardFeatures]);
 
   const zoom = (amount: number) => mapRef.current?.getMap().easeTo({ zoom: (mapRef.current?.getZoom() ?? 11) + amount, duration: 350 });
 
@@ -273,7 +299,7 @@ export function MapCanvas() {
         onMouseMove={onMove}
         onMouseLeave={onLeave}
         onClick={onClick}
-        cursor={hovered ? "pointer" : "grab"}
+        cursor={activeWorkspace === "routing" ? "crosshair" : hovered ? "pointer" : "grab"}
         attributionControl={false}
         reuseMaps
       >
@@ -289,6 +315,12 @@ export function MapCanvas() {
           </div>
         </Popup>}
         <RasterOverlay />
+        {activeWorkspace === "routing" && routingOrigin && <Marker longitude={routingOrigin[0]} latitude={routingOrigin[1]} anchor="center">
+          <span className="routing-map-marker routing-origin-marker" aria-label="Route origin" title="Route origin">A</span>
+        </Marker>}
+        {activeWorkspace === "routing" && nearestFacility && <Marker longitude={nearestFacility.geometry.coordinates[0]} latitude={nearestFacility.geometry.coordinates[1]} anchor="center">
+          <span className="routing-map-marker routing-destination-marker" aria-label="Nearest matching facility" title={nearestFacility.properties.name?.trim() || `${routingDimension} facility`}>B</span>
+        </Marker>}
         <ScaleControl position="bottom-left" />
       </Map>
 
@@ -307,6 +339,8 @@ export function MapCanvas() {
       </div>
       <div className="map-attribution">{activeWorkspace === "facilities" ? "© OpenStreetMap contributors · Overture Maps Foundation · © CARTO" : "© OpenStreetMap contributors · © CARTO"}</div>
       {activeWorkspace === "facilities" && facilityStatus === "missing" && <div className="map-data-notice">Facility GeoJSON is not available yet. Add <code>kolkata_facilities.geojson</code> to <code>public/data/</code> to enable the point layer.</div>}
+      {activeWorkspace === "routing" && routingOrigin && facilityStatus === "ready" && !nearestFacility && <div className="map-data-notice">No {routingDimension} facilities found for the selected origin.</div>}
+      {activeWorkspace === "routing" && routingOrigin && nearestFacility && <div className="routing-destination-chip"><span className="routing-map-marker routing-destination-marker">B</span><span><strong>{nearestFacility.properties.name?.trim() || nearestFacility.properties.sub_type || `${routingDimension} facility`}</strong><small>Nearest {routingDimension} facility</small></span></div>}
       {activeWorkspace === "facilities" && overlapVisible && facilityFeatures && overlapZones?.features.length === 0 && <div className="map-overlap-empty">No overlap zones found for the selected dimensions at {facilityBufferRadius === 500 ? "500 m" : "1 km"}.</div>}
     </section>
   );
