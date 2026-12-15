@@ -1,6 +1,6 @@
 "use client";
 
-import { useMapStore } from "@/store/useMapStore";
+import { useMapStore, type WorkspaceId } from "@/store/useMapStore";
 import { useState } from "react";
 import { Activity, Building2, ChevronDown, CircleHelp, Layers3, MapPinned, Route, SlidersHorizontal, Image as ImageIcon, Search } from "lucide-react";
 import { metricGroups, metrics } from "@/config/metrics";
@@ -14,8 +14,16 @@ const workspaceDetails = {
   routing: { title: "Optimum routing", description: "Find the nearest service and plan a route." },
 };
 
+const workspaceTabs: { id: WorkspaceId; label: string; index: string }[] = [
+  { id: "demographics", label: "People & housing", index: "01" },
+  { id: "development", label: "Development", index: "02" },
+  { id: "facilities", label: "Facilities", index: "03" },
+  { id: "routing", label: "Routing", index: "04" },
+];
+
 export function ControlPanel() {
   const activeWorkspace = useMapStore((state) => state.activeWorkspace);
+  const setWorkspace = useMapStore((state) => state.setWorkspace);
   const wardLayerVisible = useMapStore((state) => state.wardLayerVisible);
   const setWardLayerVisible = useMapStore((state) => state.setWardLayerVisible);
   const roadLayerVisible = useMapStore((state) => state.roadLayerVisible);
@@ -67,6 +75,21 @@ export function ControlPanel() {
 
   return (
     <aside className="control-panel">
+      <nav className="panel-workspace-nav" aria-label="Workspaces">
+        {workspaceTabs.map((workspace) => (
+          <button
+            className={`workspace-tab ${activeWorkspace === workspace.id ? "is-active" : ""}`}
+            key={workspace.id}
+            onClick={() => setWorkspace(workspace.id)}
+            type="button"
+            aria-current={activeWorkspace === workspace.id ? "page" : undefined}
+          >
+            <span className="tab-index">{workspace.index}</span>
+            {workspace.label}
+          </button>
+        ))}
+      </nav>
+
       <div className="panel-heading">
         <div className="section-eyebrow">WORKSPACE  /  0{["demographics", "development", "facilities", "routing"].indexOf(activeWorkspace) + 1}</div>
         <h1>{current.title}</h1>
