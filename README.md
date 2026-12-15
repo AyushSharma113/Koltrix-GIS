@@ -7,9 +7,9 @@ Koltrix GIS is a browser-based WebGIS for exploring Kolkata’s 141 municipal wa
 Prepared GeoJSON layers are served as static files by the application; the dark basemap is provided by CARTO. No database setup is required. Routing uses a small server-side API route so the OpenRouteService key stays out of browser code.
 
 <p align="center">
-  <img src="public/project-thumbnail.png" alt="Illustrative thumbnail of the Koltrix GIS dashboard" width="100%" />
+  <img src="public/project-thumbnail.svg" alt="Illustrative thumbnail of the Koltrix GIS dashboard using the actual ward geometry" width="100%" />
 </p>
-<p align="center"><em>Illustrative dashboard preview, not a live screenshot.</em></p>
+<p align="center"><em>Illustrative dashboard preview. Ward geometry and quantile fills are rendered from the supplied ward GeoJSON; the surrounding interface is a static illustration.</em></p>
 
 ## At a glance
 
