@@ -129,7 +129,22 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .help-button svg:last-child { margin-left: auto; color: #646970; }
 
 .map-column { min-height: 0; position: relative; display: flex; flex-direction: column; gap: 8px; }
-.map-frame { min-height: 0; flex: 1; position: relative; overflow: hidden; border: 1px solid #282a2f; border-radius: 11px; background: #13161a; }
+.map-frame {
+  min-height: 0;
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #282a2f;
+  border-radius: 11px;
+  background: #13161a;
+  clip-path: polygon(
+    0.7% 0%, 18.4% 0%, 19.5% 0.35%, 20.5% 1.1%, 21.3% 2.1%, 22.5% 3.1%, 23.8% 3.5%,
+    76.2% 3.5%, 77.5% 3.1%, 78.7% 2.1%, 79.5% 1.1%, 80.5% 0.35%, 81.6% 0%, 99.3% 0%,
+    100% 0.7%, 100% 99.3%, 99.3% 100%, 81.6% 100%, 80.5% 99.65%, 79.5% 98.9%, 78.7% 97.9%,
+    77.5% 96.9%, 76.2% 96.5%, 23.8% 96.5%, 22.5% 96.9%, 21.3% 97.9%, 20.5% 98.9%,
+    19.5% 99.65%, 18.4% 100%, 0.7% 100%, 0% 99.3%, 0% 0.7%
+  );
+}
 .map-frame .maplibregl-map { position: absolute !important; inset: 0; width: auto !important; height: auto !important; }
 .map-frame .maplibregl-ctrl-bottom-right { right: 10px; bottom: 122px; }
 .map-frame .maplibregl-ctrl-group { overflow: hidden; border: 1px solid #3a3d42; border-radius: 7px; background: #111318e8; box-shadow: 0 5px 15px #0005; }
