@@ -49,8 +49,6 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .workspace-tab { position: relative; display: inline-flex; align-items: center; gap: 9px; height: 35px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #878b92; padding: 0 13px; font-size: 12px; text-align: left; cursor: pointer; transition: color .16s, background .16s, border-color .16s; }
 .workspace-tab:hover { color: #e5e7e3; background: #15171b; }
 .workspace-tab.is-active { border-color: #343a2c; background: #20251b; color: #dcf5a1; }
-.tab-index { color: #5f646b; font-family: ui-monospace, monospace; font-size: 9px; }
-.workspace-tab.is-active .tab-index { color: var(--accent); }
 .topbar-actions { min-width: 0; justify-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 11px; }
 .icon-button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; color: #a0a4aa; border: 1px solid #25282e; border-radius: 7px; background: #111318; cursor: pointer; }
 .search-shortcut { width: 162px; justify-content: flex-start; padding: 0 10px; font-size: 10px; color: #777d84; }
@@ -352,7 +350,6 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .notification-button { display: none; }
   .panel-workspace-nav { padding: 9px; }
   .panel-workspace-nav .workspace-tab { padding: 0 9px; font-size: 10px; }
-  .tab-index { display: none; }
   .map-column { min-height: 58vh; }
   .map-footer { padding: 0 8px; }
   .map-footer-source { font-size: 7px; }

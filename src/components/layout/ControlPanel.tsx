@@ -14,11 +14,11 @@ const workspaceDetails = {
   routing: { title: "Optimum routing", description: "Find the nearest service and plan a route." },
 };
 
-const workspaceTabs: { id: WorkspaceId; label: string; index: string }[] = [
-  { id: "demographics", label: "People & housing", index: "01" },
-  { id: "development", label: "Development", index: "02" },
-  { id: "facilities", label: "Facilities", index: "03" },
-  { id: "routing", label: "Routing", index: "04" },
+const workspaceTabs: { id: WorkspaceId; label: string }[] = [
+  { id: "demographics", label: "People & housing" },
+  { id: "development", label: "Development" },
+  { id: "facilities", label: "Facilities" },
+  { id: "routing", label: "Routing" },
 ];
 
 export function ControlPanel() {
@@ -84,7 +84,6 @@ export function ControlPanel() {
             type="button"
             aria-current={activeWorkspace === workspace.id ? "page" : undefined}
           >
-            <span className="tab-index">{workspace.index}</span>
             {workspace.label}
           </button>
         ))}
