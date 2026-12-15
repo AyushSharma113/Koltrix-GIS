@@ -145,6 +145,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
     19.5% 99.65%, 18.4% 100%, 0.7% 100%, 0% 99.3%, 0% 0.7%
   );
 }
+.map-frame::after {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  content: "";
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='none'%3E%3Cpath d='M7 0H184L195 3.5 205 11 213 21 225 31 238 35H762L775 31 787 21 795 11 805 3.5 816 0H993L1000 7V993L993 1000H816L805 996.5 795 989 787 979 775 969 762 965H238L225 969 213 979 205 989 195 996.5 184 1000H7L0 993V7Z' fill='none' stroke='%238993a4' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
 .map-frame .maplibregl-map { position: absolute !important; inset: 0; width: auto !important; height: auto !important; }
 .map-frame .maplibregl-ctrl-bottom-right { right: 10px; bottom: 122px; }
 .map-frame .maplibregl-ctrl-group { overflow: hidden; border: 1px solid #3a3d42; border-radius: 7px; background: #111318e8; box-shadow: 0 5px 15px #0005; }
