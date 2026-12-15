@@ -255,10 +255,10 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .ward-stat-row:last-child { border-bottom: 0; }
 .ward-stat-row strong { color: #d6d9d1; font-size: 9px; font-weight: 550; white-space: nowrap; }
 .inspector-footnote { margin: 2px 14px 14px; color: #70777d; font-size: 8px; line-height: 1.55; }
-.routing-mode-control { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.routing-mode-control button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; border: 1px solid #30343a; border-radius: 6px; background: #17191e; color: #8d9497; font-size: 9px; cursor: pointer; }
-.routing-mode-control button:hover { border-color: #4b5740; color: #d1d9c8; }
-.routing-mode-control button.is-active { border-color: #617344; background: #252d1d; color: #c9eb8c; }
+.routing-mode-control, .routing-destination-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.routing-mode-control button, .routing-destination-mode button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 6px; border: 1px solid #30343a; border-radius: 6px; background: #17191e; color: #8d9497; font-size: 9px; cursor: pointer; }
+.routing-mode-control button:hover, .routing-destination-mode button:hover { border-color: #4b5740; color: #d1d9c8; }
+.routing-mode-control button.is-active, .routing-destination-mode button.is-active { border-color: #617344; background: #252d1d; color: #c9eb8c; }
 .routing-origin-card { display: flex; align-items: center; gap: 9px; min-width: 0; margin-top: 12px; padding: 10px; border: 1px solid #2c3233; border-radius: 7px; background: #15191a; }
 .routing-origin-card > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .routing-origin-card strong { color: #dce1d9; font-size: 9px; font-weight: 550; }

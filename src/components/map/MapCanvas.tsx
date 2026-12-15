@@ -64,6 +64,9 @@ export function MapCanvas() {
   const facilityBufferRadius = useMapStore((state) => state.facilityBufferRadius);
   const routingOrigin = useMapStore((state) => state.routingOrigin);
   const setRoutingOrigin = useMapStore((state) => state.setRoutingOrigin);
+  const routingDestination = useMapStore((state) => state.routingDestination);
+  const setRoutingDestination = useMapStore((state) => state.setRoutingDestination);
+  const routingDestinationMode = useMapStore((state) => state.routingDestinationMode);
   const routingDimension = useMapStore((state) => state.routingDimension);
   const routingProfile = useMapStore((state) => state.routingProfile);
   const [wardFeatures, setWardFeatures] = useState<WardFeature[]>([]);
@@ -179,16 +182,19 @@ export function MapCanvas() {
     }
   }, [facilityBufferRadius, facilityFeatures, overlapVisible, visibleDimensions]);
   const nearestFacility = useMemo(() => {
-    if (!routingOrigin || !facilityFeatures) return null;
+    if (routingDestinationMode !== "nearest_facility" || !routingOrigin || !facilityFeatures) return null;
     const candidates = facilityFeatures.features.filter((feature) => feature.geometry.type === "Point" && feature.properties.dimension === routingDimension);
     if (candidates.length === 0) return null;
     return nearestPoint(point(routingOrigin), {
       type: "FeatureCollection",
       features: candidates as GeoJSON.Feature<GeoJSON.Point, FacilityProperties>[],
     }) as GeoJSON.Feature<GeoJSON.Point, FacilityProperties>;
-  }, [facilityFeatures, routingDimension, routingOrigin]);
-  const routeKey = routingOrigin && nearestFacility && activeWorkspace === "routing"
-    ? JSON.stringify([routingOrigin, nearestFacility.geometry.coordinates, routingProfile])
+  }, [facilityFeatures, routingDestinationMode, routingDimension, routingOrigin]);
+  const routeDestination = routingDestinationMode === "map"
+    ? routingDestination
+    : nearestFacility?.geometry.coordinates ?? null;
+  const routeKey = routingOrigin && routeDestination && activeWorkspace === "routing"
+    ? JSON.stringify([routingOrigin, routeDestination, routingProfile])
     : null;
   const activeRouteState = routeKey && routeState?.key === routeKey ? routeState : null;
   const routeStatus = routeKey ? activeRouteState?.status ?? "loading" : "idle";
@@ -196,7 +202,7 @@ export function MapCanvas() {
   const routeError = activeRouteState?.error ?? null;
 
   useEffect(() => {
-    if (activeWorkspace !== "routing" || !routingOrigin || !nearestFacility || !routeKey) return;
+    if (activeWorkspace !== "routing" || !routingOrigin || !routeDestination || !routeKey) return;
 
     const controller = new AbortController();
     fetch("/api/route", {
@@ -204,7 +210,7 @@ export function MapCanvas() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         origin: routingOrigin,
-        destination: nearestFacility.geometry.coordinates,
+        destination: routeDestination,
         profile: routingProfile,
       }),
       signal: controller.signal,
@@ -228,7 +234,7 @@ export function MapCanvas() {
       setRouteState({ key: routeKey, status: "error", error: error instanceof Error ? error.message : "Routing is temporarily unavailable." });
     });
     return () => controller.abort();
-  }, [activeWorkspace, nearestFacility, routeKey, routingOrigin, routingProfile]);
+  }, [activeWorkspace, routeDestination, routeKey, routingOrigin, routingProfile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -306,16 +312,29 @@ export function MapCanvas() {
   const onClick = useCallback((event: MapLayerMouseEvent) => {
     if (activeWorkspace === "routing") {
       const ward = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
+      if (routingDestinationMode === "map") {
+        const clicked = event.lngLat.toArray() as [number, number];
+        if (!routingOrigin || routingDestination) {
+          setRoutingOrigin(clicked);
+          setRoutingDestination(null);
+        } else {
+          setRoutingDestination(clicked);
+        }
+        if (ward?.ward_no) setSelectedWard(Number(ward.ward_no));
+        return;
+      }
       if (ward?.ward_no) {
         const selected = wardFeatures.find((feature) => Number(feature.properties.ward_no) === Number(ward.ward_no));
         if (selected) {
           const center = centroid(selected as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>);
           setRoutingOrigin(center.geometry.coordinates as [number, number]);
+          setRoutingDestination(null);
           setSelectedWard(Number(ward.ward_no));
           return;
         }
       }
       setRoutingOrigin(event.lngLat.toArray() as [number, number]);
+      setRoutingDestination(null);
       return;
     }
     const facility = event.features?.find((feature) => feature.layer.id === "facility-points" || feature.layer.id === "facility-clusters");
@@ -332,7 +351,7 @@ export function MapCanvas() {
     setSelectedFacility(null);
     const ward = event.features?.find((feature) => feature.layer.id === "ward-fill")?.properties as WardProperties | undefined;
     if (ward?.ward_no) setSelectedWard(ward.ward_no);
-  }, [activeWorkspace, setRoutingOrigin, setSelectedWard, wardFeatures]);
+  }, [activeWorkspace, routingDestination, routingDestinationMode, routingOrigin, setRoutingDestination, setRoutingOrigin, setSelectedWard, wardFeatures]);
 
   const zoom = (amount: number) => mapRef.current?.getMap().easeTo({ zoom: (mapRef.current?.getZoom() ?? 11) + amount, duration: 350 });
 
@@ -349,6 +368,7 @@ export function MapCanvas() {
         onMouseMove={onMove}
         onMouseLeave={onLeave}
         onClick={onClick}
+        doubleClickZoom={activeWorkspace !== "routing"}
         cursor={activeWorkspace === "routing" ? "crosshair" : hovered ? "pointer" : "grab"}
         attributionControl={false}
         reuseMaps
@@ -376,8 +396,8 @@ export function MapCanvas() {
         {activeWorkspace === "routing" && routingOrigin && <Marker longitude={routingOrigin[0]} latitude={routingOrigin[1]} anchor="center">
           <span className="routing-map-marker routing-origin-marker" aria-label="Route origin" title="Route origin">A</span>
         </Marker>}
-        {activeWorkspace === "routing" && nearestFacility && <Marker longitude={nearestFacility.geometry.coordinates[0]} latitude={nearestFacility.geometry.coordinates[1]} anchor="center">
-          <span className="routing-map-marker routing-destination-marker" aria-label="Nearest matching facility" title={nearestFacility.properties.name?.trim() || `${routingDimension} facility`}>B</span>
+        {activeWorkspace === "routing" && routeDestination && <Marker longitude={routeDestination[0]} latitude={routeDestination[1]} anchor="center">
+          <span className="routing-map-marker routing-destination-marker" aria-label="Route destination" title={nearestFacility?.properties.name?.trim() || (routingDestinationMode === "map" ? "Selected destination" : `${routingDimension} facility`)}>B</span>
         </Marker>}
         <ScaleControl position="bottom-left" />
       </Map>
@@ -397,9 +417,10 @@ export function MapCanvas() {
       </div>
       <div className="map-attribution">{activeWorkspace === "facilities" ? "© OpenStreetMap contributors · Overture Maps Foundation · © CARTO" : "© OpenStreetMap contributors · © CARTO"}</div>
       {activeWorkspace === "facilities" && facilityStatus === "missing" && <div className="map-data-notice">Facility GeoJSON is not available yet. Add <code>kolkata_facilities.geojson</code> to <code>public/data/</code> to enable the point layer.</div>}
-      {activeWorkspace === "routing" && routingOrigin && facilityStatus === "ready" && !nearestFacility && <div className="map-data-notice">No {routingDimension} facilities found for the selected origin.</div>}
-      {activeWorkspace === "routing" && routingOrigin && nearestFacility && <div className="routing-destination-chip"><span className="routing-map-marker routing-destination-marker">B</span><span><strong>{nearestFacility.properties.name?.trim() || nearestFacility.properties.sub_type || `${routingDimension} facility`}</strong><small>Nearest {routingDimension} facility</small></span></div>}
-      {activeWorkspace === "routing" && routingOrigin && nearestFacility && <div className="routing-summary-card" aria-live="polite">
+      {activeWorkspace === "routing" && routingOrigin && routingDestinationMode === "map" && !routingDestination && <div className="map-data-notice">Origin A set. Click the map once more to choose destination B.</div>}
+      {activeWorkspace === "routing" && routingOrigin && routingDestinationMode === "nearest_facility" && facilityStatus === "ready" && !nearestFacility && <div className="map-data-notice">No {routingDimension} facilities found for the selected origin.</div>}
+      {activeWorkspace === "routing" && routeDestination && <div className="routing-destination-chip"><span className="routing-map-marker routing-destination-marker">B</span><span><strong>{nearestFacility?.properties.name?.trim() || nearestFacility?.properties.sub_type || (routingDestinationMode === "map" ? "Destination selected on map" : `${routingDimension} facility`)}</strong><small>{nearestFacility ? `Nearest ${routingDimension} facility` : "Chosen destination"}</small></span></div>}
+      {activeWorkspace === "routing" && routingOrigin && routeDestination && <div className="routing-summary-card" aria-live="polite">
         <div className="routing-summary-heading"><span><Route size={14} /> TRIP SUMMARY</span><span className={`routing-summary-status ${routeStatus}`}>{routeStatus === "loading" ? "ROUTING" : routeStatus === "ready" ? "READY" : routeStatus === "error" ? "UNAVAILABLE" : ""}</span></div>
         {routeStatus === "loading" && <p>Finding the best road route…</p>}
         {routeStatus === "error" && <p className="routing-summary-error">{routeError}</p>}

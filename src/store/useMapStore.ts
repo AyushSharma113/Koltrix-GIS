@@ -11,6 +11,7 @@ export type FacilityMetricMode = "per_1k" | "density";
 export type FacilityBufferRadius = 500 | 1000;
 export type RoutingProfile = "driving-car" | "foot-walking";
 export type RouteCoordinate = [longitude: number, latitude: number];
+export type RoutingDestinationMode = "map" | "nearest_facility";
 
 type MapState = {
   activeWorkspace: WorkspaceId;
@@ -26,6 +27,8 @@ type MapState = {
   facilityFilters: FacilityFilters;
   activeFacilityDimension: FacilityDimension;
   routingOrigin: RouteCoordinate | null;
+  routingDestination: RouteCoordinate | null;
+  routingDestinationMode: RoutingDestinationMode;
   routingDimension: FacilityDimension;
   routingProfile: RoutingProfile;
   facilityMetricMode: FacilityMetricMode;
@@ -49,6 +52,8 @@ type MapState = {
   setFacilityFilter: (dimension: FacilityDimension, visible: boolean) => void;
   setActiveFacilityDimension: (dimension: FacilityDimension) => void;
   setRoutingOrigin: (origin: RouteCoordinate | null) => void;
+  setRoutingDestination: (destination: RouteCoordinate | null) => void;
+  setRoutingDestinationMode: (mode: RoutingDestinationMode) => void;
   setRoutingDimension: (dimension: FacilityDimension) => void;
   setRoutingProfile: (profile: RoutingProfile) => void;
   setFacilityMetricMode: (mode: FacilityMetricMode) => void;
@@ -75,6 +80,8 @@ export const useMapStore = create<MapState>((set) => ({
   facilityFilters: { education: true, health: true, economic: true, security: true, religious: true, leisure: true, social: true },
   activeFacilityDimension: "education",
   routingOrigin: null,
+  routingDestination: null,
+  routingDestinationMode: "map",
   routingDimension: "health",
   routingProfile: "driving-car",
   facilityMetricMode: "per_1k",
@@ -100,6 +107,8 @@ export const useMapStore = create<MapState>((set) => ({
   })),
   setActiveFacilityDimension: (activeFacilityDimension) => set({ activeFacilityDimension }),
   setRoutingOrigin: (routingOrigin) => set({ routingOrigin }),
+  setRoutingDestination: (routingDestination) => set({ routingDestination }),
+  setRoutingDestinationMode: (routingDestinationMode) => set({ routingDestinationMode, routingDestination: null }),
   setRoutingDimension: (routingDimension) => set({ routingDimension }),
   setRoutingProfile: (routingProfile) => set({ routingProfile }),
   setFacilityMetricMode: (facilityMetricMode) => set({ facilityMetricMode }),
