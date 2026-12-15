@@ -49,6 +49,10 @@ export function ControlPanel() {
   const setFacilityMetricMode = useMapStore((state) => state.setFacilityMetricMode);
   const routingOrigin = useMapStore((state) => state.routingOrigin);
   const setRoutingOrigin = useMapStore((state) => state.setRoutingOrigin);
+  const routingDestination = useMapStore((state) => state.routingDestination);
+  const setRoutingDestination = useMapStore((state) => state.setRoutingDestination);
+  const routingDestinationMode = useMapStore((state) => state.routingDestinationMode);
+  const setRoutingDestinationMode = useMapStore((state) => state.setRoutingDestinationMode);
   const routingDimension = useMapStore((state) => state.routingDimension);
   const setRoutingDimension = useMapStore((state) => state.setRoutingDimension);
   const routingProfile = useMapStore((state) => state.routingProfile);
@@ -102,10 +106,17 @@ export function ControlPanel() {
           <button type="button" aria-label="Go to ward" onClick={jumpToWard}><ChevronDown size={14} /></button>
         </div>
         {activeWorkspace === "routing" ? <>
-          <div className="select-label">NEAREST FACILITY</div>
-          <select className="select-control metric-select" aria-label="Select facility type for nearest destination" value={routingDimension} onChange={(event) => setRoutingDimension(event.target.value as typeof routingDimension)}>
-            {facilityDimensions.map((dimension) => <option key={dimension} value={dimension}>{dimension[0].toUpperCase() + dimension.slice(1)}</option>)}
-          </select>
+          <div className="select-label">DESTINATION</div>
+          <div className="routing-destination-mode" role="group" aria-label="Destination selection mode">
+            <button type="button" className={routingDestinationMode === "map" ? "is-active" : ""} aria-pressed={routingDestinationMode === "map"} onClick={() => setRoutingDestinationMode("map")}>Pick on map</button>
+            <button type="button" className={routingDestinationMode === "nearest_facility" ? "is-active" : ""} aria-pressed={routingDestinationMode === "nearest_facility"} onClick={() => setRoutingDestinationMode("nearest_facility")}>Nearest facility</button>
+          </div>
+          {routingDestinationMode === "nearest_facility" && <>
+            <div className="select-label label-spaced">FACILITY TYPE</div>
+            <select className="select-control metric-select" aria-label="Select facility type for nearest destination" value={routingDimension} onChange={(event) => setRoutingDimension(event.target.value as typeof routingDimension)}>
+              {facilityDimensions.map((dimension) => <option key={dimension} value={dimension}>{dimension[0].toUpperCase() + dimension.slice(1)}</option>)}
+            </select>
+          </>}
           <div className="select-label label-spaced">TRAVEL MODE</div>
           <div className="routing-mode-control" role="group" aria-label="Travel mode">
             <button type="button" className={routingProfile === "driving-car" ? "is-active" : ""} aria-pressed={routingProfile === "driving-car"} onClick={() => setRoutingProfile("driving-car")}><Route size={14} /> Driving</button>
@@ -113,10 +124,10 @@ export function ControlPanel() {
           </div>
           <div className="routing-origin-card">
             <span className={`routing-origin-dot ${routingOrigin ? "is-set" : ""}`} />
-            <span><strong>{routingOrigin ? "Origin selected" : "Choose an origin"}</strong><small>{routingOrigin ? `${routingOrigin[1].toFixed(5)}, ${routingOrigin[0].toFixed(5)}` : "Click the map; clicking a ward uses its centroid."}</small></span>
-            {routingOrigin && <button type="button" aria-label="Clear route origin" onClick={() => setRoutingOrigin(null)}>Clear</button>}
+            <span><strong>{!routingOrigin ? "Choose an origin" : routingDestinationMode === "map" && !routingDestination ? "Now choose a destination" : "Trip points selected"}</strong><small>{!routingOrigin ? "Click the map once to set the starting point." : routingDestinationMode === "map" && !routingDestination ? `Origin A · ${routingOrigin[1].toFixed(5)}, ${routingOrigin[0].toFixed(5)}. Click the map again for destination B.` : routingDestinationMode === "map" ? "Origin A and destination B are set. Click again to start a new trip." : `Origin A · ${routingOrigin[1].toFixed(5)}, ${routingOrigin[0].toFixed(5)}. The nearest ${routingDimension} facility is destination B.`}</small></span>
+            {(routingOrigin || routingDestination) && <button type="button" aria-label="Clear route points" onClick={() => { setRoutingOrigin(null); setRoutingDestination(null); }}>Clear</button>}
           </div>
-          {!facilityDataAvailable && <p className="control-hint">Facility data is unavailable. Add the prepared GeoJSON under <code>public/data/</code> to find destinations.</p>}
+          {routingDestinationMode === "nearest_facility" && !facilityDataAvailable && <p className="control-hint">Facility data is unavailable. Add the prepared GeoJSON under <code>public/data/</code> to find destinations.</p>}
         </> : activeWorkspace === "facilities" ? <>
           <div className="select-label">QUANTITATIVE MAP</div>
           <select className="select-control metric-select" aria-label="Select facility dimension for ward map" value={activeFacilityDimension} onChange={(event) => setActiveFacilityDimension(event.target.value as typeof activeFacilityDimension)}>
