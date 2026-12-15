@@ -1,55 +1,244 @@
 # Koltrix GIS
 
-Koltrix GIS is an interactive ward atlas for Kolkata. It includes census indicators, roads, public facilities, facility centrality, service overlap, and a nearest facility routing workspace.
+**An interactive ward atlas for exploring Kolkata through census, road, and public facility data.**
 
-## Local setup
+Koltrix GIS is a browser-based WebGIS for exploring Kolkata’s 141 municipal wards. It combines ward-level 2011 Census indicators, a classified road network, public facility locations, client-side spatial analysis, and optional road routing through OpenRouteService.
 
-Use Node.js 20.9 or newer and npm.
+Prepared GeoJSON layers are served as static files by the application; the dark basemap is provided by CARTO. No database setup is required. Routing uses a small server-side API route so the OpenRouteService key stays out of browser code.
 
-```sh
+## At a glance
+
+| | |
+| --- | --- |
+| Study area | Kolkata Municipal Corporation, West Bengal |
+| Ward layer | 141 polygon features |
+| Road layer | 34,625 classified line features |
+| Facility layer | 3,618 points across seven dimensions |
+| Census indicators available | Eight ward-level indicators from 2011 |
+| Map engine | MapLibre GL JS via `react-map-gl` |
+| Routing provider | OpenRouteService, called through `/api/route` |
+| Data storage | Static GeoJSON in `public/data/` |
+
+## Workspaces
+
+Switch between workspaces from the left panel. The map, legend, and controls update with the selected analysis.
+
+### People & housing
+
+- Explore 141 ward boundaries and jump to a ward by number.
+- Choose among eight available 2011 Census indicators: population density, sex ratio, literacy, female literacy, main workers, marginal workers, Scheduled Caste population, and Scheduled Tribe population.
+- Select a ward to inspect its values, rank, and comparison with the Kolkata mean.
+- Choropleth classes are calculated with quantile breaks.
+
+Housing condition, household asset, and basic amenity indicators appear in the metric list but are currently unavailable because their ward-level source values have not been joined.
+
+### Development
+
+- View ward road density or the composite development index.
+- Toggle the classified road network independently of the ward choropleth.
+- Adjust the education, employment, and connectivity weights used by the development index.
+
+The index is recalculated in the browser from normalized 2011 literacy, female literacy, main-worker share, inverse marginal-worker share, and road density. Housing and amenity measures are excluded until their source data is available.
+
+### Facilities
+
+- Explore education, health, economic, security, religious, leisure, and social facility points.
+- Filter facility dimensions and inspect point details; markers cluster at smaller map scales.
+- Map each dimension by facilities per 1,000 residents or facilities per square kilometer.
+- Show a density-weighted service centrality heatmap.
+- Generate service overlap areas using 500 m or 1 km buffers around selected facility dimensions.
+
+Facility counts and ward-level rates are derived in the browser from the prepared facility and ward GeoJSON files.
+
+### Routing
+
+Choose a travel profile: driving or walking. There are two destination modes:
+
+1. **Pick on map:** click once to set origin A and again to set destination B. A following click starts a new pair.
+2. **Nearest facility:** set origin A on the map (or click a ward to use its centroid), choose a facility dimension, and let the app select the closest matching point.
+
+The app sends the selected coordinates and travel profile to its server-side `/api/route` handler. The handler requests a road route from OpenRouteService and returns the route geometry, distance, and estimated duration. Routing requires `ORS_API_KEY`; the other workspaces do not.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[User] --> UI[Next.js dashboard]
+  UI --> S[Zustand workspace and map state]
+  UI --> M[MapLibre map]
+  D[Static GeoJSON in public/data] --> UI
+  UI --> T[Turf.js spatial calculations]
+  UI -->|POST coordinates and profile| API[Next.js /api/route]
+  API -->|server-side request| ORS[OpenRouteService]
+  ORS --> API
+  API -->|route geometry and summary| UI
+```
+
+Ward metrics, facility rates, nearest-facility selection, and service overlap calculations run in the browser. Only road routing is sent through the server API. The map’s dark basemap is provided by CARTO and requires an internet connection.
+
+## Technology
+
+- **Next.js App Router** and **React** for the dashboard and routing API.
+- **TypeScript** for application code and data structures.
+- **MapLibre GL JS** through `react-map-gl` for the interactive map.
+- **Turf.js** for nearest-point, ward geometry, buffers, and overlap calculations.
+- **Zustand** for shared workspace, selection, and layer state.
+- **Recharts** for ward comparison charts.
+- **Tailwind CSS** and the project’s UI components for styling.
+
+## Data inventory
+
+Prepared runtime data is stored in `public/data/` and is served as static files by Next.js.
+
+| File | Geometry | Features | Use |
+| --- | --- | ---: | --- |
+| `kolkata_wards_2011.geojson` | Polygon | 141 | Ward boundaries, Census indicators, road length, and road density |
+| `kolkata_roads.geojson` | LineString | 34,625 | Classified road overlay |
+| `kolkata_facilities.geojson` | Point | 3,618 | Facility filters, rates, centrality, overlap, and nearest destinations |
+
+The prepared data uses WGS 84 longitude/latitude coordinates (EPSG:4326). Facility features include a dimension, subtype, source identifier, and assigned ward where available. The seven dimensions are `education`, `health`, `economic`, `security`, `religious`, `leisure`, and `social`.
+
+The georeferenced historical raster control is present in the interface but disabled until its image and geographic bounds are supplied. House-listing, housing, asset, and amenity attributes are also unavailable in the current ward dataset.
+
+### Attribution and data use
+
+Follow the source-specific attribution and license requirements when redistributing or replacing data. Review:
+
+- [`public/data/FACILITIES_ATTRIBUTION.md`](public/data/FACILITIES_ATTRIBUTION.md)
+- [`public/data/foursquare-NOTICE.txt`](public/data/foursquare-NOTICE.txt)
+- [`public/data/APACHE_LICENSE_2.0.txt`](public/data/APACHE_LICENSE_2.0.txt)
+
+The live basemap displays OpenStreetMap and CARTO attribution. Facility data can include sources with different reuse terms, so do not assume one license applies to every feature.
+
+## Get started
+
+### Requirements
+
+- Node.js 20.9 or newer
+- npm
+- An OpenRouteService API key if you want route calculations
+
+### Install dependencies
+
+```bash
 npm install
 ```
 
-Create a local environment file from the example and add your OpenRouteService API key:
+Create `.env.local` from the included example. In PowerShell:
 
-```sh
+```powershell
+Copy-Item .env.example .env.local
+```
+
+Or in macOS/Linux shells:
+
+```bash
 cp .env.example .env.local
 ```
 
-Set `ORS_API_KEY` in `.env.local`. The key is read only by the `/api/route` server handler. Do not rename it with a `NEXT_PUBLIC_` prefix or put it in client code.
+Add your key to `.env.local`:
 
-Start the development server:
+```dotenv
+ORS_API_KEY=your_openrouteservice_key
+```
 
-```sh
+The key is read by the server-side route handler. Keep it private: do not add it to source control or rename it with a `NEXT_PUBLIC_` prefix. Routing can be explored without the key, but route requests will return a configuration message.
+
+### Run locally
+
+```bash
 npm run dev
 ```
 
-Open `http://localhost:3000`. Without `ORS_API_KEY`, the dashboard and nearest facility lookup still work, while trip routing shows a configuration message. Facility data is served from `public/data/kolkata_facilities.geojson`; ward and road data are in the same directory.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Routing
+The development and build scripts copy the MapLibre worker into `public/` before starting Next.js or building the app.
 
-Open the **Routing** workspace, choose a facility type and driving or walking, then click the map to set an origin. Clicking a ward uses its centroid. The app finds the nearest facility of the selected type and requests its road route from `/api/route`. The API key stays on the server and is never sent to the browser.
+### Useful commands
 
-## Vercel deployment
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run lint` | Run ESLint |
+| `npm run build` | Create a production build |
+| `npm run start` | Serve the production build |
+| `npm run data:facilities` | Reproject and rebuild the combined facility GeoJSON |
 
-1. Import this GitHub repository into Vercel and keep the project root at the repository root.
-2. In **Project Settings → Environment Variables**, add `ORS_API_KEY` with the key from your OpenRouteService account. Select the environments where routing should work, such as Production and Preview.
-3. Deploy or redeploy the project after saving the variable. Vercel injects it into the server runtime; it is not a build-time `NEXT_PUBLIC_` variable.
-4. Open the deployed dashboard and confirm the map data loads. In the Routing workspace, select a facility and travel mode, set an origin, and confirm a route summary appears.
+For a local production run:
 
-For local production checks, run:
-
-```sh
+```bash
 npm run build
 npm run start
 ```
 
-## Data updates
+## Facility data preparation
 
-The prepared GeoJSON files under `public/data/` are used at runtime. To rebuild the combined facilities file from the source datasets in `data/facilities/`, install GDAL with `ogr2ogr` available on `PATH`, then run:
+`npm run data:facilities` uses GDAL’s `ogr2ogr` command and the seven source GeoJSON files in `data/facilities/`. It transforms the point data to WGS 84, associates points with the supplied ward polygons, and writes `public/data/kolkata_facilities.geojson`.
 
-```sh
-npm run data:facilities
+Install GDAL and make sure `ogr2ogr` is on `PATH` before rebuilding. The input files are source data and may carry their own attribution and licensing requirements; see the notices listed above before redistribution.
+
+## Routing API
+
+The app sends a `POST` request to `/api/route` with this JSON shape:
+
+```json
+{
+  "origin": [88.36, 22.57],
+  "destination": [88.37, 22.58],
+  "profile": "driving-car"
+}
 ```
 
-Review the facility source notices in `public/data/FACILITIES_ATTRIBUTION.md` and `public/data/foursquare-NOTICE.txt` when replacing or redistributing source data.
+Coordinates are `[longitude, latitude]` in WGS 84. Supported profiles are `driving-car` and `foot-walking`. The handler validates the payload, requires `ORS_API_KEY`, applies a 15-second upstream timeout, and returns route geometry, distance in meters, and duration in seconds. Provider or configuration errors are returned as structured responses for the UI to display.
+
+## Deploy to Vercel
+
+1. Import the repository into Vercel and use the repository root as the project root.
+2. Add `ORS_API_KEY` in **Project Settings → Environment Variables** for each environment that should support routing (for example, Production and Preview).
+3. Deploy or redeploy after setting the variable.
+4. Open the deployed site and confirm the static map data loads. Test both a map-picked route and nearest-facility routing if the key is configured.
+
+The key must be available to the server runtime. It is not a `NEXT_PUBLIC_` variable. CARTO basemap tiles and OpenRouteService routing require network access from the browser and server respectively.
+
+## Repository layout
+
+```text
+src/
+├── app/
+│   ├── api/route/route.ts       # Validated server-side OpenRouteService proxy
+│   ├── globals.css              # Dashboard layout and styles
+│   ├── layout.tsx               # App Router root layout and metadata
+│   └── page.tsx                 # Main dashboard composition
+├── components/
+│   ├── layout/
+│   │   ├── ControlPanel.tsx     # Workspace navigation and analysis controls
+│   │   ├── TopNav.tsx           # Brand, search shortcut, and account actions
+│   │   └── WardInspector.tsx    # Selected ward details and comparison chart
+│   └── map/
+│       ├── MapCanvas.tsx        # Map, data loading, interactions, and route display
+│       ├── FacilityLayer.tsx    # Facility points, clusters, and centrality heatmap
+│       ├── RoadLayer.tsx        # Road network overlay
+│       ├── ServiceOverlapLayer.tsx
+│       ├── WardLayer.tsx        # Ward fills, boundaries, and hover state
+│       └── RasterOverlay.tsx    # Optional historical raster overlay
+├── config/metrics.ts            # Metric names, groups, availability, and units
+├── lib/
+│   ├── classification.ts        # Quantile breaks and metric helpers
+│   ├── development.ts           # Client-side development index
+│   └── facility-overlap.ts      # Facility buffer and overlap calculations
+└── store/useMapStore.ts         # Shared workspace and map state
+
+public/data/                     # Static runtime GeoJSON and data notices
+scripts/                         # MapLibre worker and data-preparation scripts
+```
+
+## Known limitations
+
+- Housing, household assets, and basic amenity choropleths are listed but have no available ward values yet.
+- The historical raster overlay is disabled until its image and bounds are provided.
+- Route requests depend on a valid OpenRouteService key and provider availability or quota.
+- CARTO basemap tiles and route calculations use external services; a network connection is required for those features.
+
+## License and acknowledgements
+
+Review the source notices in `public/data/` before sharing the prepared facility data. The map includes OpenStreetMap and CARTO attribution, and facility data may contain sources with distinct terms. Add or update project-level licensing information if the repository’s distribution terms change.
