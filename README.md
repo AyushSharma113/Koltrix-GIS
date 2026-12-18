@@ -246,4 +246,12 @@ scripts/                         # MapLibre worker and data-preparation scripts
 
 ## License and acknowledgements
 
-Review the source notices in `public/data/` before sharing the prepared facility data. The map includes OpenStreetMap and CARTO attribution, and facility data may contain sources with distinct terms. Add or update project-level licensing information if the repository’s distribution terms change.
+The original Koltrix GIS application source code is licensed under the [MIT License](LICENSE).
+
+The MIT License applies to the project code. Data files, basemap content, and other third-party materials retain their respective source licenses, attribution requirements, and terms. In particular, review these notices before redistributing data:
+
+- [`public/data/FACILITIES_ATTRIBUTION.md`](public/data/FACILITIES_ATTRIBUTION.md)
+- [`public/data/foursquare-NOTICE.txt`](public/data/foursquare-NOTICE.txt)
+- [`public/data/APACHE_LICENSE_2.0.txt`](public/data/APACHE_LICENSE_2.0.txt)
+
+The map also displays required OpenStreetMap and CARTO attribution.
